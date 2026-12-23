@@ -74,6 +74,12 @@ const router = createRouter({
           meta: { title: '審批', perm: 'request.view' },
         },
         {
+          path: 'config',
+          name: 'config',
+          component: () => import('@/views/ConfigView.vue'),
+          meta: { title: '配置下發', perm: 'config.view' },
+        },
+        {
           path: 'audit',
           name: 'audit',
           component: () => import('@/views/AuditView.vue'),

@@ -78,7 +78,7 @@ class ConfigTemplateViewSet(
 
     @extend_schema(methods=["GET"], responses={200: TemplateVersionSerializer(many=True)})
     @extend_schema(methods=["POST"], request=TemplateVersionSerializer, responses={201: TemplateVersionSerializer})
-    @action(detail=True, methods=["get", "post"])
+    @action(detail=True, methods=["get", "post"], pagination_class=None, filter_backends=[])
     def versions(self, request, pk=None):
         """GET：所有版本（新的在前）。POST：出一個新版本（要該業務線的 `config.edit`）。"""
         template = self.get_object()

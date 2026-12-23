@@ -246,7 +246,7 @@ class ConfigRunSerializer(serializers.ModelSerializer):
     template_name = serializers.CharField(source="version.template.name", read_only=True)
     version_number = serializers.IntegerField(source="version.number", read_only=True)
     requested_by_name = serializers.SerializerMethodField()
-    approval_status = serializers.CharField(source="approval.status", read_only=True, default=None)
+    approval_status = serializers.CharField(source="approval.status", read_only=True, default=None, allow_null=True)
     decided_by_name = serializers.SerializerMethodField()
     host_count = serializers.IntegerField(source="hosts.count", read_only=True)
 

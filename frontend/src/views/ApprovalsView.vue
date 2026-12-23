@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import { approvalsApproveCreate, approvalsRejectCreate, useApprovalsList } from '@/api/generated/endpoints/approvals/approvals'
 import type { ApprovalRequest, ApprovalsListStatusItem } from '@/api/generated/model'
 import { problemMessage } from '@/api/http'
+import ConfigRunDrawer from '@/components/ConfigRunDrawer.vue'
 import ResourceDetailDrawer from '@/components/ResourceDetailDrawer.vue'
 import VmRequestDrawer from '@/components/VmRequestDrawer.vue'
 import { APPROVAL_STATUS_TAG, fmtTime } from '@/utils/labels'
@@ -25,7 +26,9 @@ async function decide(row: ApprovalRequest, approve: boolean) {
   let comment = ''
   try {
     const answer = await ElMessageBox.prompt(
-      approve ? `核准「${row.title}」？核准後會立刻開始建機。` : `駁回「${row.title}」？`,
+      approve
+        ? `核准「${row.title}」？${row.kind === 'config.push' ? '核准後會立刻對這些主機下發。' : '核准後會立刻開始建機。'}`
+        : `駁回「${row.title}」？`,
       approve ? '核准申請' : '駁回申請',
       {
         confirmButtonText: approve ? '核准' : '駁回',
@@ -42,22 +45,34 @@ async function decide(row: ApprovalRequest, approve: boolean) {
   busy.value = row.id
   try {
     await (approve ? approvalsApproveCreate : approvalsRejectCreate)(row.id, { comment })
-    ElMessage.success(approve ? '已核准，開始佈建' : '已駁回')
+    ElMessage.success(approve ? (row.kind === 'config.push' ? '已核准，開始下發' : '已核准，開始佈建') : '已駁回')
   } catch (err) {
     ElMessage.error(problemMessage(err))
   } finally {
     busy.value = null
     await qc.invalidateQueries({ queryKey: ['api', 'v1', 'approvals'] })
     await qc.invalidateQueries({ queryKey: ['api', 'v1', 'vm-requests'] })
+    await qc.invalidateQueries({ queryKey: ['api', 'v1', 'config-runs'] })
   }
 }
 
 const detailId = ref<number | null>(null)
 const detailOpen = ref(false)
+const runId = ref<number | null>(null)
+const runOpen = ref(false)
 function openSubject(row: ApprovalRequest) {
   if (row.subject_id === null) return
+  if (row.kind === 'config.push') {
+    runId.value = row.subject_id
+    runOpen.value = true
+    return
+  }
   detailId.value = row.subject_id
   detailOpen.value = true
+}
+function openRun(id: number) {
+  runId.value = id
+  runOpen.value = true
 }
 const resId = ref<number | null>(null)
 const resOpen = ref(false)
@@ -80,7 +95,7 @@ function openResource(id: number) {
       </el-tabs>
       <el-table v-loading="list.isLoading.value" :data="list.data.value?.results ?? []" size="small" data-testid="approvals" @row-click="openSubject">
         <el-table-column label="#" prop="id" width="60" />
-        <el-table-column label="類型" prop="kind_label" width="100" />
+        <el-table-column label="類型" prop="kind_label" width="140" />
         <el-table-column label="內容" prop="title" min-width="260" />
         <el-table-column label="業務線" prop="node_label" min-width="190" />
         <el-table-column label="申請人" prop="requester_name" width="140" />
@@ -106,6 +121,7 @@ function openResource(id: number) {
       <el-pagination v-model:current-page="page" class="pager" layout="total, prev, pager, next" :page-size="15" :total="list.data.value?.count ?? 0" />
     </section>
     <VmRequestDrawer v-model="detailOpen" :id="detailId" @open-resource="openResource" />
+    <ConfigRunDrawer v-model="runOpen" :id="runId" @open="openRun" />
     <ResourceDetailDrawer v-model="resOpen" :id="resId" @navigate="openResource" />
   </div>
 </template>

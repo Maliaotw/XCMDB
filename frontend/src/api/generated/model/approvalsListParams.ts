@@ -3,13 +3,16 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase3
+ * OpenAPI spec version: 2.0.0-phase4
  */
 import type { ApprovalsListKind } from './approvalsListKind';
 import type { ApprovalsListStatusItem } from './approvalsListStatusItem';
 
 export type ApprovalsListParams = {
-  /** * `vm.provision` - VM 申請 */
+  /**
+   * * `vm.provision` - VM 申請
+   * * `config.push` - 正式環境配置下發
+   */
   kind?: ApprovalsListKind;
   /** Which field to use when ordering the results. */
   ordering?: string;

@@ -195,6 +195,8 @@ export const AUDIT_ACTION_TAG: Record<string, Tag> = {
   reject: 'danger',
   provision: 'success',
   provision_failed: 'danger',
+  config_run: 'primary',
+  config_done: 'success',
 }
 
 export const TARGET_TYPE_LABEL: Record<string, string> = {
@@ -217,4 +219,43 @@ export const TARGET_TYPE_LABEL: Record<string, string> = {
   collectsource: '採集來源',
   job: '採集任務',
   attributionrule: '歸屬規則',
+  configtemplate: '配置模板',
+  templateversion: '模板版本',
+  templatevars: '變數覆蓋',
+  hostaccess: '可下發主機',
+  configrun: '下發任務',
+}
+
+// --- 第四期：配置下發 ------------------------------------------------------------------------------
+export const CONFIG_RUN_STATUS_TAG: Record<string, Tag> = {
+  awaiting_approval: 'warning',
+  rejected: 'danger',
+  queued: 'info',
+  running: 'primary',
+  succeeded: 'success',
+  partial: 'warning',
+  failed: 'danger',
+  cancelled: 'info',
+}
+
+export const CONFIG_HOST_STATUS_TAG: Record<string, Tag> = {
+  pending: 'info',
+  running: 'primary',
+  ok: 'success',
+  changed: 'warning',
+  failed: 'danger',
+  unreachable: 'danger',
+}
+
+export const CONFIG_ACTIVE = ['queued', 'running']
+
+/** "2 有變更、1 沒有變更、1 連不上" from a run's stats */
+export function configStats(stats: unknown): string {
+  const s = (stats ?? {}) as Record<string, number>
+  const parts: string[] = []
+  if (s.changed) parts.push(`${s.changed} 有變更`)
+  if (s.ok) parts.push(`${s.ok} 沒有變更`)
+  if (s.unreachable) parts.push(`${s.unreachable} 連不上`)
+  if (s.failed) parts.push(`${s.failed} 失敗`)
+  return parts.join('、') || '—'
 }

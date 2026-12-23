@@ -3,15 +3,17 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase3
+ * OpenAPI spec version: 2.0.0-phase4
  */
 
 /**
  * * `vm.provision` - VM 申請
+ * * `config.push` - 正式環境配置下發
  */
 export type ApprovalKindEnum = typeof ApprovalKindEnum[keyof typeof ApprovalKindEnum];
 
 
 export const ApprovalKindEnum = {
   vmprovision: 'vm.provision',
+  configpush: 'config.push',
 } as const;

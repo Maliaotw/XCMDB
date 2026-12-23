@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase3
+ * OpenAPI spec version: 2.0.0-phase4
  */
 import type { ApprovalKindEnum } from './approvalKindEnum';
 import type { ApprovalStatusEnum } from './approvalStatusEnum';
@@ -29,7 +29,7 @@ export interface ApprovalRequest {
   readonly comment: string;
   readonly created_at: string;
   /**
-     * 對應的申請單（VM 申請的 id）
+     * 對應的單據：VM 申請的 id，或配置下發任務的 id（看 kind）
      * @nullable
      */
   readonly subject_id: number | null;

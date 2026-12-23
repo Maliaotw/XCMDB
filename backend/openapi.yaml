@@ -2045,45 +2045,6 @@ paths:
           type: integer
         description: A unique integer value identifying this 配置模板.
         required: true
-      - in: query
-        name: kind
-        schema:
-          type: string
-          title: 類型
-          enum:
-          - file
-          - users
-        description: |-
-          * `file` - 設定檔（Jinja2）
-          * `users` - 系統使用者
-      - in: query
-        name: node
-        schema:
-          type: integer
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
       tags:
       - config-templates
       security:
@@ -2094,7 +2055,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedTemplateVersionList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/TemplateVersion'
           description: ''
     post:
       operationId: config_templates_versions_create
@@ -5477,6 +5440,7 @@ components:
         approval_status:
           type: string
           readOnly: true
+          nullable: true
         decided_by_name:
           type: string
           nullable: true
@@ -5605,6 +5569,7 @@ components:
         approval_status:
           type: string
           readOnly: true
+          nullable: true
         decided_by_name:
           type: string
           nullable: true
@@ -7190,27 +7155,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TemplateVars'
-    PaginatedTemplateVersionList:
-      type: object
-      required:
-      - count
-      - page
-      - page_size
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        page:
-          type: integer
-          example: 1
-        page_size:
-          type: integer
-          example: 20
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/TemplateVersion'
     PaginatedVCenterList:
       type: object
       required:
