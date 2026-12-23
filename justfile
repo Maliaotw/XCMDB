@@ -49,3 +49,7 @@ e2e:
 # Prove it works end to end on a fresh, isolated stack; evidence in verify-evidence/<run>/
 verify:
     scripts/verify.sh all
+
+# The public demo image on free-host limits (0.1 CPU, 512 MB): cold start, the story, memory
+verify-demo:
+    scripts/verify_demo.sh all

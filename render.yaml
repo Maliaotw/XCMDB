@@ -1,0 +1,45 @@
+# Render Blueprint for the public demo (docs/deploy.md). Everything here is on Render's free plan:
+# no card, no charge. Render → New → Blueprint → this repo, branch v2.
+#
+# One web service runs the whole demo (deploy/demo/Dockerfile): the API, the SPA, and a Celery worker
+# with embedded beat. Postgres is Neon's free plan (Render's free Postgres is deleted after 30 days);
+# paste its connection string into DATABASE_URL when Render asks. No secret is in this file: Render
+# generates the keys, and the demo password below is the published 試用 password, not a secret.
+services:
+  - type: web
+    name: xcmdb-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: v2
+    dockerfilePath: ./deploy/demo/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/healthz
+    autoDeployTrigger: checksPass   # redeploy on a push to v2 once CI is green
+    envVars:
+      - key: DATABASE_URL           # Neon → Connection string (direct, not pooled); see docs/deploy.md
+        sync: false
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: xcmdb-demo-redis
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: AGENT_MASTER_KEY        # each agent's secret = HMAC(this, key id + salt); never in the database
+        generateValue: true
+      - key: DEMO_PASSWORD           # the 試用 buttons' password, printed on the login page on purpose
+        value: xcmdb-demo
+      - key: NUM_PROXIES             # Render's proxy sets X-Forwarded-For (login throttle per visitor)
+        value: "1"
+      - key: LOG_FORMAT
+        value: json
+      - key: DEMO_AGENT_INTERVAL     # 5 minutes: keeps the free database asleep between visits
+        value: "300"
+
+  - type: keyvalue
+    name: xcmdb-demo-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction      # it is a job queue, not a cache
+    ipAllowList: []                  # only services in this Render workspace can connect
