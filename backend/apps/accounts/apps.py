@@ -1,0 +1,9 @@
+from django.apps import AppConfig
+
+
+class AccountsConfig(AppConfig):
+    name = "apps.accounts"
+    verbose_name = "帳號"
+
+    def ready(self):
+        from . import schema  # noqa: F401  registers the OpenAPI auth extension

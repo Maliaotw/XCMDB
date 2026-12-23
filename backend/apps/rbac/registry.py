@@ -1,0 +1,48 @@
+"""Permission codes live in code, so the UI, the API and the tests share one list.
+
+`post_migrate` syncs them (and the built-in roles) into the database.
+"""
+
+PERMISSIONS: list[tuple[str, str, str]] = [
+    # code, name, group
+    ("resource.view", "檢視資源", "資源"),
+    ("resource.change", "新增與修改資源（含指派業務線）", "資源"),
+    ("resource.delete", "刪除資源", "資源"),
+    ("idc.view", "檢視機房與機櫃", "機房"),
+    ("idc.change", "管理機房與機櫃", "機房"),
+    ("business.view", "檢視業務線", "業務線"),
+    ("business.change", "管理業務線節點", "業務線"),
+    ("rbac.view", "檢視角色與授權", "權限"),
+    ("rbac.change", "管理角色與授權", "權限"),
+    # Reserved for later phases; defined now so roles don't change shape later.
+    ("job.run", "觸發採集任務", "任務"),
+    ("config.push", "下發配置", "配置"),
+    ("audit.view", "檢視稽核紀錄", "稽核"),
+]
+
+CODES = {code for code, _, _ in PERMISSIONS}
+
+BUILTIN_ROLES: dict[str, dict] = {
+    "admin": {
+        "name": "管理員",
+        "description": "所有權限。綁在公司節點就是平台管理員。",
+        "permissions": sorted(CODES),
+    },
+    "ops": {
+        "name": "維運",
+        "description": "看與改綁定範圍內的資源、觸發採集；不能管權限。",
+        "permissions": [
+            "resource.view",
+            "resource.change",
+            "idc.view",
+            "business.view",
+            "job.run",
+            "config.push",
+        ],
+    },
+    "viewer": {
+        "name": "唯讀稽核",
+        "description": "只能看；綁在公司節點就是全公司唯讀稽核。",
+        "permissions": ["resource.view", "idc.view", "business.view", "rbac.view", "audit.view"],
+    },
+}

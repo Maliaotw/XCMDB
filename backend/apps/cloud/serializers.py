@@ -1,0 +1,48 @@
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from apps.inventory.serializers import NodeLabelMixin
+
+from .models import CloudAccount, CloudDatabase, CloudInstance, CloudRegion
+
+
+class CloudRegionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CloudRegion
+        fields = ["id", "code", "name"]
+
+
+class CloudAccountSerializer(serializers.ModelSerializer):
+    regions = CloudRegionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = CloudAccount
+        fields = ["id", "provider", "name", "account_id", "regions"]
+
+
+class _CloudResource(NodeLabelMixin, serializers.ModelSerializer):
+    node_label = serializers.SerializerMethodField()
+    region_code = serializers.CharField(source="region.code", read_only=True)
+    provider = serializers.CharField(source="source", read_only=True)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_node_label(self, obj):
+        return super().get_node_label(obj)
+
+
+class CloudInstanceSerializer(_CloudResource):
+    class Meta:
+        model = CloudInstance
+        fields = [
+            "id", "provider", "name", "instance_id", "instance_type", "ip", "public_ip", "state", "zone",
+            "region", "region_code", "vpc", "node", "node_label", "owner", "tags", "updated_at",
+        ]
+
+
+class CloudDatabaseSerializer(_CloudResource):
+    class Meta:
+        model = CloudDatabase
+        fields = [
+            "id", "provider", "name", "db_id", "engine", "engine_version", "db_class", "endpoint",
+            "region", "region_code", "vpc", "node", "node_label", "owner", "tags", "updated_at",
+        ]

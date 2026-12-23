@@ -1,0 +1,119 @@
+from django.conf import settings
+from django.contrib.auth import authenticate
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from . import auth
+from .models import LoginLog, User
+from .serializers import AccessTokenSerializer, LoginSerializer, MeSerializer, UserBriefSerializer
+
+
+def _client_ip(request) -> str | None:
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR")
+
+
+class LoginView(APIView):
+    authentication_classes: list = []
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    @extend_schema(
+        operation_id="auth_login",
+        request=LoginSerializer,
+        responses={200: AccessTokenSerializer},
+        summary="登入，回傳 access token 並設定 refresh cookie",
+    )
+    def post(self, request):
+        data = LoginSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        username = data.validated_data["username"]
+        user = authenticate(request, username=username, password=data.validated_data["password"])
+        LoginLog.objects.create(
+            username=username[:150],
+            user=user,
+            success=user is not None,
+            ip=_client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
+        )
+        if user is None:
+            return Response(
+                {
+                    "type": "https://xcmdb.dev/problems/invalid_credentials",
+                    "title": "需要登入",
+                    "status": 401,
+                    "detail": "帳號或密碼錯誤",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+                content_type="application/problem+json",
+            )
+        pair = auth.issue_tokens(user)
+        response = Response({"access": pair.access})
+        auth.set_refresh_cookie(response, pair.refresh)
+        return response
+
+
+class RefreshView(APIView):
+    authentication_classes: list = []
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        operation_id="auth_refresh",
+        request=None,
+        responses={200: AccessTokenSerializer},
+        summary="用 refresh cookie 換新的 access token（refresh 會輪替）",
+    )
+    def post(self, request):
+        token = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
+        if not token:
+            return Response(
+                {"type": "https://xcmdb.dev/problems/401", "title": "需要登入", "status": 401, "detail": "沒有登入資訊"},
+                status=status.HTTP_401_UNAUTHORIZED,
+                content_type="application/problem+json",
+            )
+        pair = auth.rotate(token)
+        response = Response({"access": pair.access})
+        auth.set_refresh_cookie(response, pair.refresh)
+        return response
+
+
+class LogoutView(APIView):
+    authentication_classes: list = []
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(operation_id="auth_logout", request=None, responses={204: None}, summary="登出並作廢 refresh token")
+    def post(self, request):
+        auth.revoke(request.COOKIES.get(settings.REFRESH_COOKIE_NAME))
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        auth.clear_refresh_cookie(response)
+        return response
+
+
+class MeView(generics.RetrieveAPIView):
+    serializer_class = MeSerializer
+
+    @extend_schema(operation_id="me_retrieve", summary="目前登入者")
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+    def get_object(self):
+        return self.request.user
+
+
+class UserListView(generics.ListAPIView):
+    """Active users, for picking a resource owner. Only exposes id / username / name."""
+
+    serializer_class = UserBriefSerializer
+    queryset = User.objects.filter(is_active=True)
+    search_fields = ["username", "display_name"]
+    pagination_class = None
+
+    @extend_schema(operation_id="users_list", summary="可選的負責人清單")
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)

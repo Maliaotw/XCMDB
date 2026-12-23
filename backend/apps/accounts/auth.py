@@ -1,0 +1,75 @@
+"""The only module that knows we use simplejwt.
+
+If simplejwt stops tracking Django releases, swap the internals here (PyJWT or sessions)
+and nothing else in the codebase has to change.
+"""
+
+from dataclasses import dataclass
+
+from django.conf import settings
+from rest_framework import exceptions
+from rest_framework_simplejwt import authentication
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+
+
+class JWTAuthentication(authentication.JWTAuthentication):
+    """`Authorization: Bearer <access>`; returns 401 with a problem body on bad tokens."""
+
+
+@dataclass(frozen=True)
+class TokenPair:
+    access: str
+    refresh: str
+
+
+def issue_tokens(user) -> TokenPair:
+    refresh = RefreshToken.for_user(user)
+    return TokenPair(access=str(refresh.access_token), refresh=str(refresh))
+
+
+def rotate(refresh_token: str) -> TokenPair:
+    """Return a new pair and blacklist the old refresh token (reuse → 401)."""
+    try:
+        old = RefreshToken(refresh_token)
+        old.check_blacklist()
+        user_id = old[settings.SIMPLE_JWT.get("USER_ID_CLAIM", "user_id")]
+        old.blacklist()
+    except TokenError as exc:
+        raise exceptions.AuthenticationFailed("登入已過期，請重新登入") from exc
+
+    from django.contrib.auth import get_user_model
+
+    user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+    if user is None:
+        raise exceptions.AuthenticationFailed("帳號已停用")
+    return issue_tokens(user)
+
+
+def revoke(refresh_token: str | None) -> None:
+    if not refresh_token:
+        return
+    try:
+        RefreshToken(refresh_token).blacklist()
+    except TokenError:
+        pass
+
+
+def set_refresh_cookie(response, refresh_token: str) -> None:
+    response.set_cookie(
+        settings.REFRESH_COOKIE_NAME,
+        refresh_token,
+        max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        httponly=True,
+        secure=settings.REFRESH_COOKIE_SECURE,
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+        path=settings.REFRESH_COOKIE_PATH,
+    )
+
+
+def clear_refresh_cookie(response) -> None:
+    response.delete_cookie(
+        settings.REFRESH_COOKIE_NAME,
+        path=settings.REFRESH_COOKIE_PATH,
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+    )

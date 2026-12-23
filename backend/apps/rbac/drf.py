@@ -1,0 +1,93 @@
+"""DRF glue: every ViewSet that lists business data goes through ScopedViewSetMixin."""
+
+from rest_framework import exceptions, permissions
+
+from . import services
+
+
+class ScopedPermission(permissions.BasePermission):
+    """Needs the action's permission code somewhere (list) and on the object's node (detail)."""
+
+    message = "沒有這個操作的權限"
+
+    def has_permission(self, request, view):
+        code = view.required_permission()
+        return code is None or services.has_any(request.user, code)
+
+    def has_object_permission(self, request, view, obj):
+        code = view.required_permission()
+        if code is None:
+            return True
+        if view.scope_field is None and request.method in permissions.SAFE_METHODS:
+            # Platform-level objects (機房、機櫃…) are readable with the code anywhere;
+            # changing them needs the code on the root node.
+            return services.has_any(request.user, code)
+        return services.has_on_node(request.user, code, view.scope_node_of(obj))
+
+
+class ScopedViewSetMixin:
+    """
+    - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+      platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+      needs it on the root node.
+    - `view_permission` filters every queryset, so list/detail never leak rows.
+    - `change_permission` / `delete_permission` are checked on the object and on the target
+      node of a create/update.
+    """
+
+    scope_field: str | None = "node"
+    view_permission: str = "resource.view"
+    change_permission: str = "resource.change"
+    delete_permission: str | None = None
+    action_permissions: dict[str, str] = {}
+    permission_classes = [permissions.IsAuthenticated, ScopedPermission]
+
+    def required_permission(self) -> str | None:
+        action = getattr(self, "action", None)
+        if action in self.action_permissions:
+            return self.action_permissions[action]
+        if self.request.method in permissions.SAFE_METHODS:
+            return self.view_permission
+        if self.request.method == "DELETE":
+            return self.delete_permission or self.change_permission
+        return self.change_permission
+
+    def scope_node_of(self, obj):
+        if self.scope_field is None:
+            return None
+        if self.scope_field == "":
+            return obj
+        target = obj
+        for part in self.scope_field.split("__"):
+            target = getattr(target, part, None)
+            if target is None:
+                return None
+        return target
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.scope_field is None:
+            return qs
+        return services.scoped(qs, self.request.user, self.view_permission, self.scope_field)
+
+    # --- write checks on the *target* node -------------------------------------------------
+    def _check_target(self, serializer):
+        if self.scope_field is None or "__" in self.scope_field:
+            return
+        if self.scope_field not in serializer.validated_data:
+            return
+        node = serializer.validated_data[self.scope_field]
+        if not services.has_on_node(self.request.user, self.change_permission, node):
+            target = node.name if node is not None else "未歸屬"
+            raise exceptions.PermissionDenied(f"你不能把資源指派到「{target}」")
+
+    def perform_create(self, serializer):
+        if self.scope_field is not None and "__" not in self.scope_field:
+            if self.scope_field not in serializer.validated_data:
+                serializer.validated_data[self.scope_field] = None
+        self._check_target(serializer)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._check_target(serializer)
+        serializer.save()

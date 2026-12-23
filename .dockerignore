@@ -1,9 +1,8 @@
-.idea
-.DS_Store
-*.md
-*.env
-*.log
-docker-compose-dev.yml
-node_modules
-lina
-dist
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+.git
+.env

@@ -1,0 +1,56 @@
+from django.contrib import admin
+from django.http import JsonResponse
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from rest_framework.routers import DefaultRouter
+
+from apps.accounts.views import LoginView, LogoutView, MeView, RefreshView, UserListView
+from apps.assets.views import DeviceViewSet, IDCViewSet, RackViewSet
+from apps.cloud.views import CloudAccountViewSet, CloudDatabaseViewSet, CloudInstanceViewSet
+from apps.dashboard.views import DashboardSummaryView
+from apps.inventory.views import ResourceViewSet
+from apps.org.views import BusinessNodeViewSet
+from apps.rbac.views import MyPermissionsView, PermissionViewSet, RoleBindingViewSet, RoleViewSet
+from apps.virtualization.views import ClusterViewSet, HypervisorViewSet, VCenterViewSet, VirtualMachineViewSet
+
+router = DefaultRouter(trailing_slash=False)
+router.include_root_view = False
+router.register("business-nodes", BusinessNodeViewSet, basename="business-node")
+router.register("resources", ResourceViewSet, basename="resource")
+router.register("idcs", IDCViewSet, basename="idc")
+router.register("racks", RackViewSet, basename="rack")
+router.register("devices", DeviceViewSet, basename="device")
+router.register("vcenters", VCenterViewSet, basename="vcenter")
+router.register("clusters", ClusterViewSet, basename="cluster")
+router.register("hypervisors", HypervisorViewSet, basename="hypervisor")
+router.register("vms", VirtualMachineViewSet, basename="vm")
+router.register("cloud-accounts", CloudAccountViewSet, basename="cloud-account")
+router.register("cloud-instances", CloudInstanceViewSet, basename="cloud-instance")
+router.register("cloud-databases", CloudDatabaseViewSet, basename="cloud-database")
+router.register("permissions", PermissionViewSet, basename="permission")
+router.register("roles", RoleViewSet, basename="role")
+router.register("role-bindings", RoleBindingViewSet, basename="role-binding")
+
+api_v1 = [
+    path("auth/login", LoginView.as_view(), name="auth-login"),
+    path("auth/refresh", RefreshView.as_view(), name="auth-refresh"),
+    path("auth/logout", LogoutView.as_view(), name="auth-logout"),
+    path("me", MeView.as_view(), name="me"),
+    path("me/permissions", MyPermissionsView.as_view(), name="me-permissions"),
+    path("users", UserListView.as_view(), name="users"),
+    path("dashboard/summary", DashboardSummaryView.as_view(), name="dashboard-summary"),
+    path("", include(router.urls)),
+]
+
+
+def healthz(_request):
+    return JsonResponse({"status": "ok"})
+
+
+urlpatterns = [
+    path("api/v1/", include(api_v1)),
+    path("api/schema", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
+    path("api/healthz", healthz),
+    path("admin/", admin.site.urls),
+]
