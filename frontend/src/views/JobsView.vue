@@ -112,7 +112,7 @@ function summary(job: Job): string {
               :icon="Refresh"
               :disabled="!row.enabled || (row.last_job && ACTIVE_JOB.has(row.last_job.status))"
               :loading="running === row.id"
-              :data-testid="`run-${row.kind}`"
+              :data-testid="`run-source-${row.id}`"
               @click="runNow(row)"
               >立即採集</el-button
             >

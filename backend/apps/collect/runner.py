@@ -148,12 +148,14 @@ def run_job(job_id: int) -> None:
         reason = str(exc) if isinstance(exc, CollectError) else f"{exc.__class__.__name__}: {exc}"
         if not isinstance(exc, CollectError):
             log.exception("collect job %s crashed", job.pk)
-        _retry_or_fail(job, reason)
+        _retry_or_fail(job, reason, retryable=getattr(exc, "retryable", True))
 
 
-def _retry_or_fail(job: Job, reason: str) -> None:
+def _retry_or_fail(job: Job, reason: str, retryable: bool = True) -> None:
     job.refresh_from_db(fields=["attempts", "max_attempts", "status"])
-    if job.attempts < job.max_attempts:
+    if not retryable:
+        _finish(job, JobStatus.FAILED, f"失敗：{reason}；這是設定問題，重試也不會好，請修改來源後再跑", error=reason)
+    elif job.attempts < job.max_attempts:
         backoff = settings.COLLECT_RETRY_BACKOFF
         countdown = backoff[min(job.attempts - 1, len(backoff) - 1)] if backoff else 0
         with transaction.atomic():

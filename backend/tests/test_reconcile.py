@@ -165,3 +165,24 @@ def test_duplicate_items_in_one_snapshot_count_once(world):
     src = aws_source()
     stats = run(src, cloud_snapshot([("i-1", "x", {}), ("i-1", "x", {})]))
     assert stats["created"] == 1
+
+
+def test_two_sources_cannot_share_one_cloud_account(world):
+    from apps.collect.collectors.base import ConfigError
+
+    first = aws_source("first")
+    second = aws_source("second")
+    run(first, cloud_snapshot([("i-1", "x", {})], account="777"))
+    with pytest.raises(ConfigError, match="已經由來源「first」採集"):
+        run(second, cloud_snapshot([("i-1", "x", {})], account="777"))
+
+
+def test_a_vm_reported_by_another_source_is_not_stolen(world):
+    from apps.collect.collectors.base import ConfigError
+
+    from .collect_helpers import vc_source
+
+    a, b = vc_source("vc-a"), vc_source("vc-b")
+    run(a, vc_snapshot([("u-same", "vm-1", {})]))
+    with pytest.raises(ConfigError, match="不能由兩個來源回報"):
+        run(b, vc_snapshot([("u-same", "vm-1", {})]))

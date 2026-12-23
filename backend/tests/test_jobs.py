@@ -251,3 +251,27 @@ def test_admin_can_create_a_source(world, api):
     )
     assert res.status_code == 201
     assert CollectSource.objects.get(name="new-aws").kind == SourceKind.AWS
+
+
+def test_reap_jobs_command_runs_once(world, fake, capsys):
+    from django.core.management import call_command
+
+    job, _ = runner.start_job(aws_source())
+    Job.objects.filter(pk=job.pk).update(
+        status=JobStatus.RUNNING, attempts=1, heartbeat_at=timezone.now() - timedelta(hours=1)
+    )
+    call_command("reap_jobs")
+    job.refresh_from_db()
+    assert job.status == JobStatus.PENDING
+    assert "1 job(s) reaped" in capsys.readouterr().out
+
+
+def test_config_error_fails_on_the_first_attempt(world, fake):
+    from apps.collect.collectors.base import ConfigError
+
+    FakeCollector.failures = [ConfigError("帳號裡沒有這些 Region：xx-1")]
+    job, _ = runner.start_job(aws_source())
+    fake.clear()
+    job = run_until_settled(job, fake)
+    assert job.status == JobStatus.FAILED and job.attempts == 1
+    assert "設定問題" in job.log

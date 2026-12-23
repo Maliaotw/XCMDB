@@ -16,6 +16,15 @@ from typing import Any
 class CollectError(Exception):
     """The upstream could not be read (connection, auth, bad response). The job retries these."""
 
+    retryable = True
+
+
+class ConfigError(CollectError):
+    """Retrying won't help: wrong region, account mismatch, two sources claiming one account…
+    The job fails on the first attempt so a person fixes the source instead of waiting for 3 tries."""
+
+    retryable = False
+
 
 class Cancelled(Exception):  # noqa: N818 — it is a signal, not an error
     """The job was cancelled between two steps."""

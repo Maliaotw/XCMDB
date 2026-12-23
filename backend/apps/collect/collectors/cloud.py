@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from .base import CollectError, Credentials, Item, Progress, Snapshot, no_progress
+from .base import CollectError, ConfigError, Credentials, Item, Progress, Snapshot, no_progress
 
 
 class CloudProvider(Protocol):
@@ -43,7 +43,7 @@ class CloudCollector:
             regions = [r for r in regions if r["code"] in wanted]
             missing = set(wanted) - {r["code"] for r in regions}
             if missing:
-                raise CollectError(f"帳號裡沒有這些 Region：{', '.join(sorted(missing))}")
+                raise ConfigError(f"帳號裡沒有這些 Region：{', '.join(sorted(missing))}")
         for i, region in enumerate(regions):
             code = region["code"]
             self.progress(10 + 80 * i // max(len(regions), 1), f"讀取 {code}")

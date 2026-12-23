@@ -27,7 +27,7 @@ from apps.inventory.models import Resource, Source
 from apps.virtualization.models import Cluster, Hypervisor, PowerState, VCenter, VirtualMachine
 
 from .attribution import Attributor
-from .collectors.base import CollectError, Item, Snapshot
+from .collectors.base import CollectError, ConfigError, Item, Snapshot
 from .models import ChangeAction, ChangeRecord, CollectSource, SourceKind
 
 #: Below this many previously-seen rows an empty result is believable (a lab with one VM deleted).
@@ -164,10 +164,15 @@ class Reconciler:
             account, _ = CloudAccount.objects.get_or_create(
                 provider=provider, account_id=account_id, defaults={"name": self.source.name}
             )
+            owner = CollectSource.objects.filter(cloud_account=account).exclude(pk=self.source.pk).first()
+            if owner is not None:
+                # One account, one source: otherwise two sources would fight over the same rows and
+                # each would mark the other's resources as gone.
+                raise ConfigError(f"雲帳號 {account_id} 已經由來源「{owner.name}」採集；一個雲帳號只能設一個來源")
             CollectSource.objects.filter(pk=self.source.pk).update(cloud_account=account)
             self.source.cloud_account = account
         elif account.account_id != account_id:
-            raise CollectError(f"這個來源綁的是帳號 {account.account_id}，這次登入的是 {account_id}；不套用以免混帳")
+            raise ConfigError(f"這個來源綁的是帳號 {account.account_id}，這次登入的是 {account_id}；不套用以免混帳")
 
         regions = {r.code: r for r in account.regions.all()}
         for item in snap.of("region"):
@@ -242,15 +247,23 @@ class Reconciler:
         }
 
     def _adopt(self, kind: str, model, desired: dict):
-        """An existing row this source hasn't claimed yet, found by natural key."""
-        qs = model.objects.filter(collected_by__isnull=True)
+        """An existing row this source hasn't claimed yet, found by natural key.
+
+        A row another source already reports is a configuration problem (two vCenters returning the
+        same VM UUID, two BMC sources with the same server), never something to silently steal.
+        """
         if kind == "vm":
-            return qs.filter(uuid=desired["uuid"]).first()
-        if kind == "server":
-            return qs.filter(sn=desired["sn"]).first()
-        if kind == "cloud_instance":
-            return qs.filter(region=desired["region"], instance_id=desired["instance_id"]).first()
-        return qs.filter(region=desired["region"], db_id=desired["db_id"]).first()
+            qs = model.objects.filter(uuid=desired["uuid"])
+        elif kind == "server":
+            qs = model.objects.filter(sn=desired["sn"])
+        elif kind == "cloud_instance":
+            qs = model.objects.filter(region=desired["region"], instance_id=desired["instance_id"])
+        else:
+            qs = model.objects.filter(region=desired["region"], db_id=desired["db_id"])
+        row = qs.select_related("collected_by").first()
+        if row is not None and row.collected_by_id not in (None, self.source.pk):
+            raise ConfigError(f"「{row.name}」已經由來源「{row.collected_by.name}」採集；同一個資源不能由兩個來源回報")
+        return row
 
     def _resources(self, kind: str, items: list[Item]) -> None:
         spec = SPECS[kind]
@@ -258,7 +271,7 @@ class Reconciler:
         existing = {r.external_id: r for r in model.objects.filter(collected_by=self.source).select_related("node")}
         alive_before = sum(1 for r in existing.values() if r.gone_at is None)
         if not items and alive_before >= EMPTY_GUARD_MIN and not self.source.config.get("allow_empty"):
-            raise CollectError(
+            raise ConfigError(
                 f"這次沒有採到任何{model._meta.verbose_name}，上次有 {alive_before} 筆；"
                 "為避免把它們全部標成消失，這次不套用（確定是真的清空了，請在來源設定 allow_empty）"
             )

@@ -1,8 +1,8 @@
 """Collectors: one per upstream kind. Each returns a `Snapshot`; none of them touch the database."""
 
-from .base import CollectError, Credentials, Item, Snapshot
+from .base import CollectError, ConfigError, Credentials, Item, Snapshot
 
-__all__ = ["CollectError", "Credentials", "Item", "Snapshot", "get_collector"]
+__all__ = ["CollectError", "ConfigError", "Credentials", "Item", "Snapshot", "get_collector"]
 
 
 def get_collector(kind: str):
@@ -25,4 +25,4 @@ def get_collector(kind: str):
         from .cloud import AliyunCollector
 
         return AliyunCollector
-    raise CollectError(f"不支援的來源類型：{kind}")
+    raise ConfigError(f"不支援的來源類型：{kind}")

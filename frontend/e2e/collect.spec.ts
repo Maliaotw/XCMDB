@@ -11,9 +11,10 @@ async function loginAs(page: Page, who: 'admin' | 'ops' | 'viewer') {
   await expect(page.getByTestId('current-user')).toBeVisible()
 }
 
-async function runAndWait(page: Page, kind: string) {
-  const sources = page.getByTestId('sources')
-  const button = sources.getByTestId(`run-${kind}`)
+async function runAndWait(page: Page, sourceName: string) {
+  // Find the row by the source's name: verify may have added more sources of the same kind.
+  const row = page.getByTestId('sources').locator('.el-table__row', { hasText: sourceName })
+  const button = row.getByRole('button', { name: '立即採集' })
   await expect(button).toBeEnabled()
   const [res] = await Promise.all([
     page.waitForResponse((r) => r.url().includes('/run') && r.request().method() === 'POST'),
@@ -21,7 +22,6 @@ async function runAndWait(page: Page, kind: string) {
   ])
   const job = await res.json()
   // The source row's "最近一次" shows this job as 成功 once it settles (the page polls while it runs).
-  const row = sources.locator('.el-table__row').filter({ has: page.getByTestId(`run-${kind}`) })
   await expect(row).toContainText(`#${job.id}`, { timeout: 45_000 })
   await expect(row).toContainText('成功', { timeout: 45_000 })
 }
@@ -30,9 +30,9 @@ test('admin runs AWS and 阿里雲 collection and reads the job, its changes and
   test.setTimeout(120_000)
   await loginAs(page, 'admin')
   await page.getByRole('menuitem', { name: '採集任務' }).click()
-  await runAndWait(page, 'aws')
-  await runAndWait(page, 'aliyun')
-  await runAndWait(page, 'vcenter')
+  await runAndWait(page, '模擬 AWS（moto）')
+  await runAndWait(page, '模擬阿里雲')
+  await runAndWait(page, '模擬 vCenter（vcsim）')
   await evidence(page, 'collect-jobs')
 
   await page.getByTestId('jobs').locator('.el-table__row').first().click()

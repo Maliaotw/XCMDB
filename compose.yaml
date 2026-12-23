@@ -25,6 +25,7 @@ x-backend-env: &backend-env
   COLLECT_STALE_SECONDS: ${COLLECT_STALE_SECONDS:-120}
   COLLECT_REAP_INTERVAL: ${COLLECT_REAP_INTERVAL:-30}
   COLLECT_ALLOW_DEBUG_DELAY: ${COLLECT_ALLOW_DEBUG_DELAY:-false}
+  COLLECT_RETRY_BACKOFF: ${COLLECT_RETRY_BACKOFF:-10,30}
 
 services:
   db:
@@ -94,6 +95,18 @@ services:
       backend:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  # The reaper watches the workers, so it must not run on them (a dead worker can't reap itself).
+  reaper:
+    image: xcmdb-backend:dev
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      MIGRATE: "false"
+    command: ["sh", "-c", "exec python manage.py reap_jobs --every $${COLLECT_REAP_INTERVAL}"]
+    depends_on:
+      backend:
         condition: service_healthy
 
   # --- 模擬器：everything the collectors talk to locally. Nothing here costs money. ------------

@@ -178,15 +178,12 @@ CELERY_TASK_ACKS_LATE = True  # a worker killed mid-task leaves the message for 
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TIMEZONE = TIME_ZONE
-#: …and the reaper catches what the broker can't: a running job whose heartbeat stopped.
+#: …and the reaper (`manage.py reap_jobs`, its own process) catches what the broker can't:
+#: a running job whose heartbeat stopped.
 COLLECT_STALE_SECONDS = env.int("COLLECT_STALE_SECONDS", default=120)
 COLLECT_RETRY_BACKOFF = env.list("COLLECT_RETRY_BACKOFF", cast=int, default=[10, 30])
 #: Only for scripts/verify.sh: lets a source sleep (config.debug_delay_seconds) so a worker can be killed mid-run.
 COLLECT_ALLOW_DEBUG_DELAY = env.bool("COLLECT_ALLOW_DEBUG_DELAY", default=False)
 CELERY_BEAT_SCHEDULE = {
-    "reap-stale-jobs": {
-        "task": "apps.collect.tasks.reap_stale_jobs",
-        "schedule": env.float("COLLECT_REAP_INTERVAL", default=30.0),
-    },
     "schedule-due-sources": {"task": "apps.collect.tasks.schedule_due_sources", "schedule": 60.0},
 }

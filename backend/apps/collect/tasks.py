@@ -9,10 +9,5 @@ def run_job_task(job_id: int) -> None:
 
 
 @shared_task(ignore_result=True)
-def reap_stale_jobs() -> int:
-    return runner.reap_stale()
-
-
-@shared_task(ignore_result=True)
 def schedule_due_sources() -> int:
     return runner.schedule_due()
