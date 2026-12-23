@@ -74,7 +74,9 @@ launch() {
 
 stats() {
   docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' "$NAME" | tee "$EVIDENCE/memory.txt"
-  docker logs "$NAME" 2>&1 | grep -c '"level": "ERROR"' | sed 's/^/error log lines: /' | tee -a "$EVIDENCE/memory.txt"
+  local errors
+  errors=$(docker logs "$NAME" 2>&1 | grep -c '"level": "ERROR"' || true)  # grep -c exits 1 on zero matches
+  echo "error log lines: $errors" | tee -a "$EVIDENCE/memory.txt"
 }
 
 case "${1:-all}" in
