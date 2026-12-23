@@ -328,6 +328,8 @@ class Config(dict):
 defaults = {
     'SECRET_KEY': '',
     'BOOTSTRAP_TOKEN': '',
+    'API_TOKEN': '',
+    'ASSETKEY': '',
     'DEBUG': True,
     'SITE_URL': 'http://localhost',
     'LOG_LEVEL': 'DEBUG',

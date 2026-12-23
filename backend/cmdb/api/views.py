@@ -238,6 +238,10 @@ class AssetData(APIView):
             # 已經訪問過
             msg = "你來晚了"
 
+        # 沒設定 ASSETKEY 時拒絕，避免用空金鑰就能算出簽名
+        if not self.ASSETKEY:
+            return Response({"msg": "授權失敗"})
+
         # 開始驗證
         key_time = "%s|%s" % (self.ASSETKEY, client_ctime)
         m = hashlib.md5()

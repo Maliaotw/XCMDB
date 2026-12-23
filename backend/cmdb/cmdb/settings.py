@@ -137,5 +137,6 @@ CELERY_TASK_RESULT_EXPIRES = 0
 # Your stuff...
 # ------------------------------------------------------------------------------
 BOOTSTRAP_TOKEN = CONFIG.BOOTSTRAP_TOKEN
+API_TOKEN = CONFIG.API_TOKEN
 
 EXPIRING_TOKEN_LIFESPAN = datetime.timedelta(days=1)
