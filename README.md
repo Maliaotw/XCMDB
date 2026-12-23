@@ -26,6 +26,21 @@ docker compose up --build
 
 API 文件（Swagger）：<http://localhost:8080/api/docs>
 
+### 試試採集（第二期）
+
+`docker compose up` 也會起四個模擬器，全部免費、不用任何雲端帳號：
+
+| 模擬什麼 | 用什麼 | 採集程式 |
+| --- | --- | --- |
+| vCenter | [vcsim](https://github.com/vmware/govmomi/tree/main/vcsim)（VMware 官方） | pyvmomi |
+| iDRAC | [Redfish Mockup Server](https://github.com/DMTF/Redfish-Mockup-Server)（DMTF 官方） | Redfish REST |
+| AWS | [moto](https://github.com/getmoto/moto) server | boto3 |
+| 阿里雲 | `backend/apps/collect/sim/aliyun_server.py`（沒有現成模擬器，自己寫的） | 阿里雲官方 Python SDK |
+
+1. 用 `admin` 登入 → 左邊「採集任務」→ 每個來源按「立即採集」。帶 `business` / `service` / `env` 標籤的資源會自動歸到對應業務線，沒標籤的進「未歸屬」。
+2. 讓模擬環境變化：`docker compose exec worker python manage.py sim_drift`（AWS 刪一台、開一台，vCenter 關一台 VM，阿里雲釋放一台、停一台）。
+3. 再按一次「立即採集」→「變更紀錄」看到消失、新增（附自動歸屬的理由）、欄位前後差異；「雲資源」同一份清單看 AWS 和阿里雲。
+
 重建資料：`docker compose down -v && docker compose up --build`
 
 Django admin（`/admin/`）需要另外建超級使用者：`docker compose exec backend python manage.py createsuperuser`。示範帳號不是超級使用者，才看得出權限範圍。
@@ -35,10 +50,17 @@ Django admin（`/admin/`）需要另外建超級使用者：`docker compose exec
 ```
 瀏覽器 ──► nginx (:8080) ──┬─► /           Vue SPA（frontend/dist）
                            └─► /api /admin  Django + DRF (gunicorn) ──► PostgreSQL 17
+                                                │ 立即採集 / 排程                ▲
+                                                ▼                               │ 對帳（單一交易）
+                                    Redis ──► Celery worker ──► Collector ──► Snapshot
+                                    beat（排程）  reaper（回收中斷的任務）    │
+                                                       vcsim · Redfish · moto · 模擬阿里雲
 ```
 
 - **同一個網域**：nginx 把 `/api` 代理到 Django，其他給 SPA；沒有 CORS，refresh token 的 httpOnly cookie 自然送得到。開發時 Vite proxy 做同一件事。
 - **登入**：JWT。access token 只放記憶體（15 分鐘），refresh token 是 httpOnly、`SameSite=Strict`、限定 `/api/v1/auth/` 路徑的 cookie，每次換新並把舊的列入黑名單。simplejwt 只在 `backend/apps/accounts/auth.py` 出現。
+- **採集**：每種來源一個 Collector，只負責讀上游、回傳一份 `Snapshot`（純資料）；對帳引擎比對 CMDB，只寫差異成「變更紀錄」。同一份 Snapshot 跑兩次不會有任何變更。見 [ADR 0005](docs/adr/0005-collector-snapshot-reconcile.md)。
+- **任務中心**：狀態存在 `Job` 表，Celery 訊息只帶 job id；失敗重試 3 次並記下每次原因，設定錯誤第一次就停；worker 被殺掉，獨立的 reaper 會把任務重新排隊。見 [ADR 0006](docs/adr/0006-job-state-in-the-database.md)。
 - **錯誤格式**：RFC 9457 problem details（`{type, title, status, detail, errors?}`），見 [docs/api-conventions.md](docs/api-conventions.md)。
 
 ### 核心模型
@@ -98,7 +120,7 @@ just e2e    # Playwright，要先 docker compose up
 
 - 每個功能照固定步驟做：說清楚目標 → 先定資料形狀 → 先寫失敗的測試 → 實作 → 對抗審查 → 在真的介面上驗證 → 寫驗收紀錄。
 - 「做完」要有證據：`just verify` 會起一套隔離的乾淨環境，跑健康檢查、API 旅程、瀏覽器旅程和資料庫讀回，證據留在 `verify-evidence/`，最後清掉環境。
-- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)，第一期的在 [phase-1.md](docs/acceptance/phase-1.md)。
+- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)：[第一期](docs/acceptance/phase-1.md)、[第二期](docs/acceptance/phase-2.md)。
 - 要用完整的 pstack 外掛：在 Claude Code 跑 `/plugin marketplace add cursor/plugins`，再 `/plugin install pstack@cursor-plugins`。
 
 ## 專案結構
@@ -115,13 +137,16 @@ backend/
   apps/virtualization/  vCenter、叢集、ESXi、VM
   apps/cloud/       雲帳號、Region、VPC、雲主機、雲資料庫
   apps/dashboard/   儀表板
+  apps/collect/     採集：來源、任務、變更紀錄、歸屬規則、collectors/、對帳（reconcile.py）、
+                    任務（runner.py）、模擬阿里雲（sim/）、sim_seed / sim_drift / reap_jobs 指令
   openapi.yaml      API 契約（CI 會檢查是否過期）
 frontend/
   src/api/          axios 實例（token、refresh）＋ Orval 產生的程式碼
   src/stores/       登入者與權限
-  src/views/        登入、儀表板、資源清單（業務線樹）、機房與機櫃、機櫃圖
+  src/views/        登入、儀表板、資源清單（業務線樹）、機房與機櫃、機櫃圖、虛擬化、雲資源、採集任務、變更紀錄
 deploy/nginx/       同網域代理設定
 scripts/verify.sh   一鍵驗證（launch / doctor / drive / cleanup）
+scripts/verify_collect.py  第二期旅程：對模擬器採集、冪等、消失、重試、殺 worker
 .claude/skills/verify-xcmdb/  給 agent 的驗證說明與功能地圖（.cursor/skills 連到同一份）
 docs/acceptance/    驗收紀錄
 compose.yaml        本機一鍵啟動
@@ -130,7 +155,7 @@ compose.yaml        本機一鍵啟動
 ## 進度
 
 - [x] **第一期：核心模型 + RBAC**：業務線樹、兩條資源鏈、統一資源索引、RBAC × 業務線範圍、JWT 登入、資源清單、機櫃 U 位圖、儀表板、種子資料、Docker、CI
-- [ ] 第二期：採集與跨雲（vcsim、Redfish 模擬器、moto、阿里雲 SDK；Celery 任務中心；變更紀錄）
+- [x] **第二期：採集與跨雲**：Collector / CloudProvider 介面、vCenter（vcsim）、iDRAC（Redfish）、AWS（moto）、阿里雲（官方 SDK + 自寫模擬器）、對帳引擎與變更紀錄、依標籤和規則自動歸屬、Celery 任務中心（重試、取消、中斷回收、排程）、虛擬化與雲資源頁面
 - [ ] 第三期：稽核、審批、VM 申請、權限管理介面
 - [ ] 第四期：配置管理（Ansible 模板下發）
 - [ ] 第五期：納管狀態、負載、拓樸圖
