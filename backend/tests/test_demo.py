@@ -41,6 +41,17 @@ def _run(source):
     return job
 
 
+@pytest.fixture(autouse=True)
+def no_broker(monkeypatch):
+    """The demo runs its baseline in-process; the Celery messages it would also send go nowhere here
+    (CI has no Redis). A runner claims under a lock, so in the real demo those messages are no-ops."""
+    from apps.configmgmt import runner as config_runner
+    from apps.provision import runner as provision_runner
+
+    for module in (runner, config_runner, provision_runner):
+        monkeypatch.setattr(module, "enqueue", lambda *_a, **_k: None)
+
+
 @pytest.fixture
 def demo(db):
     with lite():
