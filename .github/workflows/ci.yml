@@ -21,17 +21,25 @@ jobs:
     env:
       DJANGO_SECRET_KEY: ci-only-not-a-secret
       DATABASE_URL: postgres://xcmdb:xcmdb@localhost:5432/xcmdb
+      # Collector integration tests talk to real simulators (no cloud account, no key)
+      VCSIM_ENDPOINT: localhost:8989
+      REDFISH_ENDPOINT: http://localhost:8000
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      - name: Start vcsim and the Redfish mockup
+        working-directory: .
+        run: |
+          docker run -d --name vcsim -p 8989:8989 vmware/vcsim:latest -l 0.0.0.0:8989 -api-version 8.0.3.0
+          docker run -d --name redfish -p 8000:8000 dmtf/redfish-mockup-server:latest
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python manage.py makemigrations --check --dry-run
       # includes test_committed_openapi_schema_is_up_to_date
-      - run: uv run pytest --create-db
+      - run: uv run pytest --create-db -rs   # -rs: a skipped simulator test would show here
 
   frontend:
     runs-on: ubuntu-latest
