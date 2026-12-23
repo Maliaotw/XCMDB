@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [v2]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: xcmdb
+          POSTGRES_PASSWORD: xcmdb
+          POSTGRES_DB: xcmdb
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U xcmdb" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-secret
+      DATABASE_URL: postgres://xcmdb:xcmdb@localhost:5432/xcmdb
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run python manage.py makemigrations --check --dry-run
+      # includes test_committed_openapi_schema_is_up_to_date
+      - run: uv run pytest --create-db
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Generated API client matches backend/openapi.yaml
+        run: pnpm api:gen && git diff --exit-code -- src/api/generated
+      - run: pnpm ci:lint
+      - run: pnpm type-check
+      - run: pnpm vitest run
+      - run: pnpm build-only
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm test:e2e
+      - if: failure()
+        run: docker compose logs

@@ -1,0 +1,127 @@
+# XCMDB v2
+
+機房資產 → 虛擬機、雲資源的 CMDB。每台實體機、VM、雲主機都掛在一個業務線節點上，權限是「角色 × 業務線範圍」，貫穿所有資源。
+
+前後端分離：Django 6.1 + DRF 提供 `/api/v1`，Vue 3 + TypeScript 單頁應用；OpenAPI schema 進版控，前端型別與 Vue Query 函式由 Orval 從 schema 產生。示範資料是一家虛構公司「青石網路」，所有外部設備都用模擬資料，不需要任何付費帳號。
+
+> 這是 v2 分支，從零重寫。舊版（Django 2.1 / Vue 2）留在 `main` 分支。
+
+## 快速開始
+
+需要 Docker。
+
+```bash
+docker compose up --build
+```
+
+約 1 分鐘後打開 <http://localhost:8080>，在登入頁按「以示範角色試用」：
+
+| 帳號 | 角色 | 綁定的業務線節點 | 看得到什麼 |
+| --- | --- | --- | --- |
+| `admin` | 管理員 | 青石網路（公司） | 全部，含未歸屬；可以管機房、機櫃 |
+| `ops` | 維運 | 支付 | 只有支付底下的資源；可以上架、指派自己業務線的設備 |
+| `viewer` | 唯讀稽核 | 青石網路（公司） | 全部，但不能改 |
+
+三個帳號的密碼都是 `xcmdb-demo`（只給本機示範用，可用 `DEMO_PASSWORD` 改）。
+
+API 文件（Swagger）：<http://localhost:8080/api/docs>
+
+重建資料：`docker compose down -v && docker compose up --build`
+
+## 架構
+
+```
+瀏覽器 ──► nginx (:8080) ──┬─► /           Vue SPA（frontend/dist）
+                           └─► /api /admin  Django + DRF (gunicorn) ──► PostgreSQL 17
+```
+
+- **同一個網域**：nginx 把 `/api` 代理到 Django，其他給 SPA；沒有 CORS，refresh token 的 httpOnly cookie 自然送得到。開發時 Vite proxy 做同一件事。
+- **登入**：JWT。access token 只放記憶體（15 分鐘），refresh token 是 httpOnly、`SameSite=Strict`、限定 `/api/v1/auth/` 路徑的 cookie，每次換新並把舊的列入黑名單。simplejwt 只在 `backend/apps/accounts/auth.py` 出現。
+- **錯誤格式**：RFC 9457 problem details（`{type, title, status, detail, errors?}`），見 [docs/api-conventions.md](docs/api-conventions.md)。
+
+### 核心模型
+
+```
+業務線樹   公司 → 業務線 → 服務 → 環境            （物化路徑 /1/12/13/14/，一次查整棵子樹）
+
+機房鏈     機房 → 機櫃（U 位）→ 實體設備 → ESXi（對應一台實體機）→ VM
+                                         vCenter → 叢集 → ESXi
+雲端鏈     雲帳號（AWS、阿里雲）→ Region → VPC → 雲主機、雲資料庫
+
+統一資源索引  Resource：實體設備、VM、雲主機、雲資料庫的共同欄位
+              （類型、來源、名稱、IP、狀態、納管狀態、業務線節點、負責人）
+```
+
+`Resource` 是多表繼承的父表：清單、搜尋、權限都只查這一張表，各類型的細節在自己的表。設計取捨見 [docs/adr](docs/adr)。
+
+### 權限：RBAC × 業務線
+
+- **Permission**：權限碼，例如 `resource.view`、`resource.change`、`idc.change`（清單在 `backend/apps/rbac/registry.py`）。
+- **Role**：一組權限碼；內建 `admin`、`ops`、`viewer`。
+- **RoleBinding**：使用者或群組 × 角色 × 業務線節點。綁在「支付」就涵蓋支付底下所有服務和環境；綁在公司節點才看得到「未歸屬」的資源。
+- 後端每個 ViewSet 都繼承 `ScopedViewSetMixin`：清單和詳情依可見範圍過濾（範圍外是 404），寫入再檢查物件本身和「要指派過去的節點」。授權時也不能給出自己沒有的權限。
+- 前端從 `/api/v1/me/permissions` 拿權限碼和範圍，控制選單、按鈕和可選的節點；後端一律再檢查。
+
+## 開發
+
+需要 Python 3.13 + [uv](https://docs.astral.sh/uv/)、Node 22.18 以上 + pnpm，選用 [just](https://just.systems/)。
+
+```bash
+docker compose up -d db                  # 只開資料庫（或自備 PostgreSQL）
+cd backend && cp .env.example .env       # 本機用的假值
+uv sync && uv run python manage.py migrate && uv run python manage.py seed_demo
+uv run python manage.py runserver        # http://localhost:8000/api/docs
+
+cd frontend && pnpm install && pnpm dev  # http://localhost:5173，/api 代理到 8000
+```
+
+compose 的資料庫開在本機 `127.0.0.1:5433`（避開你自己的 PostgreSQL），`.env.example` 已經指向它。
+
+改了 API 之後：
+
+```bash
+just api    # 重產 backend/openapi.yaml 和 frontend/src/api/generated
+```
+
+測試：
+
+```bash
+just test   # 後端 pytest（含每個 ViewSet 的範圍測試、U 位併發測試、schema 是否過期）＋ 前端 vitest、vue-tsc
+just e2e    # Playwright，要先 docker compose up
+```
+
+## 專案結構
+
+```
+backend/
+  config/           settings（base / dev / test / prod）、urls
+  core/             分頁、RFC 9457 錯誤處理
+  apps/accounts/    使用者、登入紀錄、JWT（auth.py）
+  apps/org/         業務線樹
+  apps/rbac/        權限碼、角色、角色綁定、範圍計算（services.py）、DRF mixin（drf.py）
+  apps/inventory/   Resource 統一索引、資源清單 API、seed_demo
+  apps/assets/      機房、機櫃、實體設備（U 位排他約束）
+  apps/virtualization/  vCenter、叢集、ESXi、VM
+  apps/cloud/       雲帳號、Region、VPC、雲主機、雲資料庫
+  apps/dashboard/   儀表板
+  openapi.yaml      API 契約（CI 會檢查是否過期）
+frontend/
+  src/api/          axios 實例（token、refresh）＋ Orval 產生的程式碼
+  src/stores/       登入者與權限
+  src/views/        登入、儀表板、資源清單（業務線樹）、機房與機櫃、機櫃圖
+deploy/nginx/       同網域代理設定
+compose.yaml        本機一鍵啟動
+```
+
+## 進度
+
+- [x] **第一期：核心模型 + RBAC**：業務線樹、兩條資源鏈、統一資源索引、RBAC × 業務線範圍、JWT 登入、資源清單、機櫃 U 位圖、儀表板、種子資料、Docker、CI
+- [ ] 第二期：採集與跨雲（vcsim、Redfish 模擬器、moto、阿里雲 SDK；Celery 任務中心；變更紀錄）
+- [ ] 第三期：稽核、審批、VM 申請、權限管理介面
+- [ ] 第四期：配置管理（Ansible 模板下發）
+- [ ] 第五期：納管狀態、負載、拓樸圖
+- [ ] 第六期：公開上線
+
+## 授權
+
+尚未指定。

@@ -1,0 +1,63 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+import { useAuthStore } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    public?: boolean
+    perm?: string
+  }
+}
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true, title: '登入' } },
+    {
+      path: '/',
+      component: () => import('@/layouts/AppLayout.vue'),
+      children: [
+        { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '儀表板' } },
+        {
+          path: 'resources',
+          name: 'resources',
+          component: () => import('@/views/ResourcesView.vue'),
+          meta: { title: '資源清單', perm: 'resource.view' },
+        },
+        {
+          path: 'idc',
+          name: 'idc',
+          component: () => import('@/views/IdcView.vue'),
+          meta: { title: '機房與機櫃', perm: 'idc.view' },
+        },
+        {
+          path: 'racks/:id',
+          name: 'rack',
+          component: () => import('@/views/RackView.vue'),
+          meta: { title: '機櫃圖', perm: 'idc.view' },
+        },
+        { path: 'forbidden', name: 'forbidden', component: () => import('@/views/ForbiddenView.vue'), meta: { title: '沒有權限' } },
+      ],
+    },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { public: true } },
+  ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.bootstrap()
+  if (to.meta.public) {
+    if (to.name === 'login' && auth.isLoggedIn) return { name: 'dashboard' }
+    return true
+  }
+  if (!auth.isLoggedIn) return { name: 'login', query: { next: to.fullPath } }
+  if (to.meta.perm && !auth.can(to.meta.perm)) return { name: 'forbidden' }
+  return true
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · XCMDB` : 'XCMDB'
+})
+
+export default router
