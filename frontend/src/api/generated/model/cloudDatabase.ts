@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase1
+ * OpenAPI spec version: 2.0.0-phase2
  */
 
 export interface CloudDatabase {
@@ -23,8 +23,10 @@ export interface CloudDatabase {
   endpoint?: string;
   region: number;
   readonly region_code: string;
+  readonly account_name: string;
   /** @nullable */
   vpc?: number | null;
+  readonly vpc_name: string;
   /** @nullable */
   node?: number | null;
   /** @nullable */
@@ -32,5 +34,10 @@ export interface CloudDatabase {
   /** @nullable */
   owner?: number | null;
   tags?: unknown;
+  /**
+     * 來源端已經沒有這個資源；資料留著保留歷史和歸屬
+     * @nullable
+     */
+  readonly gone_at: string | null;
   readonly updated_at: string;
 }

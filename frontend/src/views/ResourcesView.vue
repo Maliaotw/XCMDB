@@ -155,7 +155,12 @@ function canEdit(row: Resource) {
         @sort-change="onSort"
         @row-click="openDetail"
       >
-        <el-table-column prop="name" label="名稱" sortable="custom" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="name" label="名稱" sortable="custom" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span :class="{ gone: row.gone_at }">{{ row.name }}</span>
+            <el-tag v-if="row.gone_at" size="small" type="danger" effect="plain" class="gone-tag">已消失</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="kind" label="類型" sortable="custom" width="100">
           <template #default="{ row }">{{ row.kind_label }}</template>
         </el-table-column>
@@ -203,6 +208,13 @@ function canEdit(row: Resource) {
 </template>
 
 <style scoped>
+.gone {
+  text-decoration: line-through;
+  color: #9ca3af;
+}
+.gone-tag {
+  margin-left: 6px;
+}
 .layout {
   display: grid;
   grid-template-columns: 280px 1fr;

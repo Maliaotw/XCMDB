@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase1
+ * OpenAPI spec version: 2.0.0-phase2
  */
 import type { ManagedStateEnum } from './managedStateEnum';
 import type { ResourceDetailDetail } from './resourceDetailDetail';
@@ -35,6 +35,16 @@ export interface ResourceDetail {
   readonly owner_detail: UserBrief;
   tags?: unknown;
   remark?: string;
+  /** @nullable */
+  readonly collected_by: number | null;
+  readonly collected_by_name: string;
+  /** @nullable */
+  readonly last_seen_at: string | null;
+  /**
+     * 來源端已經沒有這個資源；資料留著保留歷史和歸屬
+     * @nullable
+     */
+  readonly gone_at: string | null;
   readonly created_at: string;
   readonly updated_at: string;
   readonly chain: readonly ResourceLink[];

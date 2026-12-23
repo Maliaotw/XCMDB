@@ -25,6 +25,26 @@ from .reconcile import Reconciler
 log = logging.getLogger(__name__)
 
 
+ITEM_LABEL = {
+    "cluster": "叢集",
+    "hypervisor": "ESXi",
+    "vm": "VM",
+    "server": "伺服器",
+    "region": "Region",
+    "vpc": "VPC",
+    "cloud_instance": "雲主機",
+    "cloud_database": "雲資料庫",
+}
+STAT_LABEL = {
+    "created": "新增",
+    "updated": "更新",
+    "gone": "消失",
+    "restored": "重新出現",
+    "assigned": "自動歸屬",
+    "unchanged": "沒變",
+}
+
+
 def _line(message: str) -> str:
     return f"{timezone.localtime():%H:%M:%S} {message}\n"
 
@@ -116,11 +136,11 @@ def run_job(job_id: int) -> None:
             time.sleep(1)
         collector = get_collector(source.kind)(source, Credentials.from_env(source.credential_env), progress)
         snap = collector.collect()
-        counts = "、".join(f"{k} {v}" for k, v in sorted(snap.counts().items())) or "沒有資料"
+        counts = "、".join(f"{ITEM_LABEL.get(k, k)} {v}" for k, v in snap.counts().items()) or "沒有資料"
         append_log(job.pk, f"採集完成：{counts}")
         progress(90, "對帳")
         stats = Reconciler(source, job).apply(snap)
-        summary = "、".join(f"{k} {v}" for k, v in stats.items())
+        summary = "、".join(f"{STAT_LABEL.get(k, k)} {v}" for k, v in stats.items())
         _finish(job, JobStatus.SUCCEEDED, f"對帳完成：{summary}", progress=100, stats=stats)
     except Cancelled:
         _finish(job, JobStatus.CANCELLED, "已取消（還沒寫入任何變更）")

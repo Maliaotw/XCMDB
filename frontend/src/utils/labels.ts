@@ -86,3 +86,62 @@ export const CHAIN_LABEL: Record<string, string> = {
   cloud_instance: '雲主機',
   cloud_database: '雲資料庫',
 }
+
+// --- 採集（phase 2）---------------------------------------------------------------------------
+export const SOURCE_KIND_LABEL: Record<string, string> = {
+  vcenter: 'vCenter',
+  redfish: 'iDRAC（Redfish）',
+  aws: 'AWS',
+  aliyun: '阿里雲',
+}
+
+export const JOB_STATUS_LABEL: Record<string, string> = {
+  pending: '排隊中',
+  running: '執行中',
+  succeeded: '成功',
+  failed: '失敗',
+  cancelled: '已取消',
+}
+
+export const JOB_STATUS_TAG: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'primary'> = {
+  pending: 'info',
+  running: 'primary',
+  succeeded: 'success',
+  failed: 'danger',
+  cancelled: 'warning',
+}
+
+export const ACTIVE_JOB = new Set(['pending', 'running'])
+
+export const ACTION_LABEL: Record<string, string> = {
+  created: '新增',
+  updated: '更新',
+  gone: '消失',
+  restored: '重新出現',
+}
+
+export const ACTION_TAG: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'primary'> = {
+  created: 'success',
+  updated: 'primary',
+  gone: 'danger',
+  restored: 'warning',
+}
+
+/** 對帳結果 keys in the order people read them. */
+export const STAT_LABEL: [string, string][] = [
+  ['created', '新增'],
+  ['updated', '更新'],
+  ['gone', '消失'],
+  ['restored', '重新出現'],
+  ['assigned', '自動歸屬'],
+  ['unchanged', '沒變'],
+]
+
+export const POWER_LABEL: Record<string, string> = { on: '開機', off: '關機', suspended: '暫停' }
+
+export function fmtTime(value: string | null | undefined): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}

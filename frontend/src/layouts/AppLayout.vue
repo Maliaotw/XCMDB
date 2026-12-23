@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DataBoard, Files, OfficeBuilding, Document, SwitchButton } from '@element-plus/icons-vue'
+import { Cloudy, DataBoard, Document, Files, Monitor, OfficeBuilding, Refresh, SwitchButton, Tickets } from '@element-plus/icons-vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -16,6 +16,10 @@ const menu = computed(() =>
     { path: '/', title: '儀表板', icon: DataBoard },
     { path: '/resources', title: '資源清單', icon: Files, perm: 'resource.view' },
     { path: '/idc', title: '機房與機櫃', icon: OfficeBuilding, perm: 'idc.view' },
+    { path: '/virtualization', title: '虛擬化', icon: Monitor, perm: 'resource.view' },
+    { path: '/cloud', title: '雲資源', icon: Cloudy, perm: 'resource.view' },
+    { path: '/jobs', title: '採集任務', icon: Refresh, perm: 'job.view' },
+    { path: '/changes', title: '變更紀錄', icon: Tickets, perm: 'resource.view' },
   ].filter((m) => !m.perm || auth.can(m.perm)),
 )
 

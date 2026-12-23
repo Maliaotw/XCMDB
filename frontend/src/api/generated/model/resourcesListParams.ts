@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase1
+ * OpenAPI spec version: 2.0.0-phase2
  */
 import type { ResourcesListKindItem } from './resourcesListKindItem';
 import type { ResourcesListManagedStateItem } from './resourcesListManagedStateItem';
@@ -11,6 +11,10 @@ import type { ResourcesListSourceItem } from './resourcesListSourceItem';
 import type { ResourcesListStatusItem } from './resourcesListStatusItem';
 
 export type ResourcesListParams = {
+  /** 採集來源 */
+  collected_by?: number;
+  /** 只看已消失（false＝只看還在的） */
+  gone?: boolean;
   /**
    * * `server` - 伺服器
    * * `network` - 網通設備

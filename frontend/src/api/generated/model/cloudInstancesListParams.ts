@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase1
+ * OpenAPI spec version: 2.0.0-phase2
  */
 import type { CloudInstancesListSource } from './cloudInstancesListSource';
 
@@ -16,6 +16,7 @@ export type CloudInstancesListParams = {
   /** Number of results to return per page. */
   page_size?: number;
   region?: number;
+  region__account?: number;
   /** A search term. */
   search?: string;
   /**
@@ -26,4 +27,5 @@ export type CloudInstancesListParams = {
    */
   source?: CloudInstancesListSource;
   state?: string;
+  vpc?: number;
 };

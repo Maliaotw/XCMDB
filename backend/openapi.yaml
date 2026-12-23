@@ -3800,19 +3800,21 @@ components:
         status:
           allOf:
           - $ref: '#/components/schemas/JobStatusEnum'
+          readOnly: true
           title: 狀態
         status_label:
           type: string
           readOnly: true
         progress:
           type: integer
-          maximum: 32767
-          minimum: 0
+          readOnly: true
           title: 進度 (%)
         stats:
+          readOnly: true
           title: 結果統計
         error:
           type: string
+          readOnly: true
           title: 失敗原因
         created_at:
           type: string
@@ -3822,11 +3824,17 @@ components:
         finished_at:
           type: string
           format: date-time
+          readOnly: true
           nullable: true
           title: 結束時間
       required:
       - created_at
+      - error
+      - finished_at
       - id
+      - progress
+      - stats
+      - status
       - status_label
     JobDetail:
       type: object

@@ -3,8 +3,9 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase1
+ * OpenAPI spec version: 2.0.0-phase2
  */
+import type { Vpc } from './vpc';
 
 export interface CloudRegion {
   readonly id: number;
@@ -12,4 +13,5 @@ export interface CloudRegion {
   code: string;
   /** @maxLength 64 */
   name?: string;
+  readonly vpcs: readonly Vpc[];
 }

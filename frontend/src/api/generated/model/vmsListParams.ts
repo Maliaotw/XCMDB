@@ -3,13 +3,14 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase1
+ * OpenAPI spec version: 2.0.0-phase2
  */
 import type { VmsListPowerState } from './vmsListPowerState';
 
 export type VmsListParams = {
   hypervisor?: number;
   hypervisor__cluster?: number;
+  hypervisor__cluster__vcenter?: number;
   node?: number;
   /** Which field to use when ordering the results. */
   ordering?: string;

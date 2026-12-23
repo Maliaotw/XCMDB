@@ -10,6 +10,7 @@ class JobBriefSerializer(serializers.ModelSerializer):
     class Meta:
         model = Job
         fields = ["id", "status", "status_label", "progress", "stats", "error", "created_at", "finished_at"]
+        read_only_fields = fields
 
 
 class CollectSourceSerializer(serializers.ModelSerializer):

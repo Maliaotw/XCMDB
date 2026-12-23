@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import { useChangesList } from '@/api/generated/endpoints/changes/changes'
 import { useResourcesRetrieve } from '@/api/generated/endpoints/resources/resources'
 import type { Resource } from '@/api/generated/model'
 import AssignDialog from '@/components/AssignDialog.vue'
+import ChangeList from '@/components/ChangeList.vue'
 import { useBusinessTree } from '@/composables/useBusinessTree'
 import { useAuthStore } from '@/stores/auth'
-import { CHAIN_LABEL, DETAIL_LABEL, STATUS_TAG } from '@/utils/labels'
+import { CHAIN_LABEL, DETAIL_LABEL, STATUS_TAG, fmtTime } from '@/utils/labels'
 
 const props = defineProps<{ id: number | null }>()
 const open = defineModel<boolean>({ required: true })
@@ -17,6 +19,8 @@ const { data, isLoading } = useResourcesRetrieve(id, { query: { enabled: compute
 const auth = useAuthStore()
 const tree = useBusinessTree()
 const assigning = ref(false)
+const changeParams = computed(() => ({ resource: id.value, page_size: 20 }))
+const changes = useChangesList(changeParams, { query: { enabled: computed(() => !!props.id && open.value) } })
 
 const canEdit = computed(() => {
   const r = data.value
@@ -59,6 +63,11 @@ const detailRows = computed(() =>
           </el-descriptions-item>
           <el-descriptions-item label="負責人">{{ data.owner_detail?.name ?? '—' }}</el-descriptions-item>
           <el-descriptions-item label="納管狀態">{{ data.managed_state_label }}</el-descriptions-item>
+          <el-descriptions-item label="採集來源">{{ data.collected_by_name ?? '手動建立' }}</el-descriptions-item>
+          <el-descriptions-item label="最後採集到">
+            {{ fmtTime(data.last_seen_at) }}
+            <el-tag v-if="data.gone_at" size="small" type="danger" data-testid="gone-tag">{{ fmtTime(data.gone_at) }} 起已消失</el-tag>
+          </el-descriptions-item>
         </el-descriptions>
 
         <el-button v-if="canEdit" class="assign" type="primary" plain @click="assigning = true">指派業務線</el-button>
@@ -71,6 +80,8 @@ const detailRows = computed(() =>
         </el-descriptions>
         <h4 v-if="Object.keys(data.tags ?? {}).length">標籤</h4>
         <el-tag v-for="(v, k) in data.tags as Record<string, string>" :key="k" class="tag" size="small" effect="plain">{{ k }}={{ v }}</el-tag>
+        <h4>變更紀錄</h4>
+        <ChangeList :rows="changes.data.value?.results ?? []" />
       </template>
     </div>
     <AssignDialog v-model="assigning" :resource="(data as Resource | undefined) ?? null" />
