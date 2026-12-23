@@ -48,6 +48,15 @@ API 文件（Swagger）：<http://localhost:8080/api/docs>
 3. 換 `admin` 登入 →「審批」→ 核准。幾秒後申請變「完成」：worker 真的在 vcsim 建了 VM，掛在「支付 / 支付 API / prod」。
 4. 「稽核時間軸」搜尋 VM 名稱，看到誰在什麼時候送出、核准，以及採集變更。「權限管理」可以建自訂角色、授權、看某人的有效權限；右上「API Token」給腳本用。
 
+### 試試配置下發（第四期）
+
+compose 會開 5 台裝 sshd 的假主機（支付 API 的 prod 3 台、staging 2 台），Ansible 真的用 SSH 對它們下發。
+
+1. 用 `ops` 登入 →「配置下發」→「模板」→ nginx 站台設定「下發」，目標選「支付 API / staging」、dry-run：每台看到要寫入的差異（`client_max_body_size 20m` 來自支付線的變數覆蓋）。
+2. 在任務上按「轉成正式下發」；再下發一次，每台都是「沒有變更」。
+3. 目標換成整個「支付 API」正式下發：含 prod，會等審批 → `admin` 在「審批」核准。想看失敗：`docker compose stop fakehost-3` 再下發，那台「連不上」，開回來後按「重跑失敗的主機」。
+4. 選舊版本「用這版重跑」就是回滾；`docker compose exec fakehost-4 cat /etc/nginx/http.d/xcmdb-app.conf` 看主機上的檔案。
+
 重建資料：`docker compose down -v && docker compose up --build`
 
 Django admin（`/admin/`）需要另外建超級使用者：`docker compose exec backend python manage.py createsuperuser`。示範帳號不是超級使用者，才看得出權限範圍。
@@ -127,7 +136,7 @@ just e2e    # Playwright，要先 docker compose up
 
 - 每個功能照固定步驟做：說清楚目標 → 先定資料形狀 → 先寫失敗的測試 → 實作 → 對抗審查 → 在真的介面上驗證 → 寫驗收紀錄。
 - 「做完」要有證據：`just verify` 會起一套隔離的乾淨環境，跑健康檢查、API 旅程、瀏覽器旅程和資料庫讀回，證據留在 `verify-evidence/`，最後清掉環境。
-- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)：[第一期](docs/acceptance/phase-1.md)、[第二期](docs/acceptance/phase-2.md)、[第三期](docs/acceptance/phase-3.md)。
+- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)：[第一期](docs/acceptance/phase-1.md)、[第二期](docs/acceptance/phase-2.md)、[第三期](docs/acceptance/phase-3.md)、[第四期](docs/acceptance/phase-4.md)。
 - 要用完整的 pstack 外掛：在 Claude Code 跑 `/plugin marketplace add cursor/plugins`，再 `/plugin install pstack@cursor-plugins`。
 
 ## 專案結構
@@ -149,16 +158,20 @@ backend/
   apps/audit/       稽核紀錄（append-only）與時間軸
   apps/approvals/   通用審批
   apps/provision/   VM 申請狀態機、佈建（vcsim / 模擬）
+  apps/configmgmt/  配置下發：模板與版本、變數覆蓋、可下發主機、下發任務；沙盒渲染（rendering.py）、
+                    執行器介面與 Ansible／模擬執行器（executors.py）、依業務線產生主機清單（inventory.py）
   openapi.yaml      API 契約（CI 會檢查是否過期）
 frontend/
   src/api/          axios 實例（token、refresh）＋ Orval 產生的程式碼
   src/stores/       登入者與權限
   src/views/        登入、儀表板、資源清單（業務線樹）、機房與機櫃、機櫃圖、虛擬化、雲資源、採集任務、變更紀錄、
-                    VM 申請、審批、稽核時間軸、權限管理、API Token
+                    VM 申請、審批、配置下發、稽核時間軸、權限管理、API Token
 deploy/nginx/       同網域代理設定
+deploy/fakehost/    配置下發的假主機（sshd + python3 + nginx）
 scripts/verify.sh   一鍵驗證（launch / doctor / drive / cleanup）
 scripts/verify_collect.py  第二期旅程：對模擬器採集、冪等、消失、重試、殺 worker
 scripts/verify_flow.py     第三期旅程：VM 申請 → 核准 → vcsim 建機、稽核、Token、角色
+scripts/verify_config.py   第四期旅程：dry-run、冪等、審批、關一台主機再重跑、回滾，讀回主機上的檔案
 .claude/skills/verify-xcmdb/  給 agent 的驗證說明與功能地圖（.cursor/skills 連到同一份）
 docs/acceptance/    驗收紀錄
 compose.yaml        本機一鍵啟動
@@ -169,7 +182,7 @@ compose.yaml        本機一鍵啟動
 - [x] **第一期：核心模型 + RBAC**：業務線樹、兩條資源鏈、統一資源索引、RBAC × 業務線範圍、JWT 登入、資源清單、機櫃 U 位圖、儀表板、種子資料、Docker、CI
 - [x] **第二期：採集與跨雲**：Collector / CloudProvider 介面、vCenter（vcsim）、iDRAC（Redfish）、AWS（moto）、阿里雲（官方 SDK + 自寫模擬器）、對帳引擎與變更紀錄、依標籤和規則自動歸屬、Celery 任務中心（重試、取消、中斷回收、排程）、虛擬化與雲資源頁面
 - [x] **第三期：稽核、審批、VM 申請、權限管理介面**：append-only 稽核（資料庫擋修改刪除）與合併時間軸、通用審批（只能決定一次、不能審自己）、VM 申請狀態機與 Celery 佈建（vcsim 真的建機）、自訂角色與授權畫面、有效權限、API Token（有範圍、會過期）、速率限制
-- [ ] 第四期：配置管理（Ansible 模板下發）
+- [x] **第四期：配置管理（Ansible 模板下發）**：執行器介面（Ansible via ansible-runner、模擬）、模板是沙盒渲染的資料、版本與回滾、變數依業務線 → 環境 → 主機覆蓋、主機清單從 CMDB 產生、dry-run 逐台差異、prod 走審批、逐台結果與重跑失敗的主機、5 台 SSH 假主機
 - [ ] 第五期：納管狀態、負載、拓樸圖
 - [ ] 第六期：公開上線
 

@@ -62,7 +62,9 @@ test('ops dry-runs, promotes to a real push that waits for approval, admin appro
   await row.getByRole('button', { name: '核准' }).click()
   await page.getByRole('dialog', { name: '核准申請' }).getByRole('button', { name: '核准' }).click()
   await expect(page.getByText('已核准，開始下發')).toBeVisible()
-  await row.click()
+  // decided: it left the 待審批 tab; open it from 全部
+  await page.getByRole('tab', { name: '全部' }).click()
+  await page.getByTestId('approvals').locator('.el-table__row', { hasText: 'nginx 站台設定 v2' }).first().click()
   await expect(detail.getByTestId('run-status')).toHaveText('成功', { timeout: 60_000 })
   await expect(detail.getByTestId('run-stats')).toHaveText('5 有變更')
   await expect(detail.getByTestId('run-log')).toContainText('核准，排隊執行')

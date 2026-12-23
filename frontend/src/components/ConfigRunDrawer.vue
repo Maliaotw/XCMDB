@@ -77,7 +77,7 @@ function vars(v: unknown) {
         </el-descriptions-item>
         <el-descriptions-item label="目標" :span="2">{{ run.node_label }}（{{ run.host_count }} 台）</el-descriptions-item>
         <el-descriptions-item label="檔案">{{ run.dest || '系統帳號' }}</el-descriptions-item>
-        <el-descriptions-item label="結果" data-testid="run-stats">{{ configStats(run.stats) }}</el-descriptions-item>
+        <el-descriptions-item label="結果"><span data-testid="run-stats">{{ configStats(run.stats) }}</span></el-descriptions-item>
         <el-descriptions-item label="下發人">{{ run.requested_by_name }} · {{ fmtTime(run.created_at) }}</el-descriptions-item>
         <el-descriptions-item label="審批">
           <template v-if="run.needs_approval">{{ run.decided_by_name ?? '等待審批' }}</template>
