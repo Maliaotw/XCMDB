@@ -107,8 +107,56 @@ class ScopedViewSetMixin:
         if field and "__" not in field and field not in serializer.validated_data:
             serializer.validated_data[field] = None
         self._check_target(serializer)
-        serializer.save()
+        self.audited_save(serializer)
 
     def perform_update(self, serializer):
         self._check_target(serializer)
-        serializer.save()
+        self.audited_save(serializer)
+
+    # --- 稽核: every write through a ViewSet leaves an AuditLog row ---------------------------
+    #: what the audit trail calls this kind of object; defaults to the model name
+    audit_target_type: str | None = None
+
+    def audit_type(self, obj) -> str:
+        return self.audit_target_type or obj._meta.model_name
+
+    def audited_save(self, serializer, **kwargs):
+        from apps.audit import services as audit
+
+        instance = serializer.instance
+        before = audit.snapshot(instance) if instance is not None else None
+        obj = serializer.save(**kwargs)
+        after = audit.snapshot(obj)
+        if before is None:
+            audit.record(
+                self.request,
+                audit.AuditAction.CREATE,
+                target_type=self.audit_type(obj),
+                target_id=obj.pk,
+                target_name=str(obj),
+                node=self.scope_node_of(obj),
+                changes=audit.created(after),
+            )
+        else:
+            changes = audit.diff(before, after)
+            if changes:
+                audit.record(
+                    self.request,
+                    audit.AuditAction.UPDATE,
+                    target_type=self.audit_type(obj),
+                    target_id=obj.pk,
+                    target_name=str(obj),
+                    node=self.scope_node_of(obj),
+                    changes=changes,
+                )
+        return obj
+
+    def perform_destroy(self, instance):
+        from apps.audit import services as audit
+
+        node = self.scope_node_of(instance)
+        pk, name, kind = instance.pk, str(instance), self.audit_type(instance)
+        instance.delete()
+        audit.record(
+            self.request, audit.AuditAction.DELETE, target_type=kind, target_id=pk, target_name=name, node=node
+        )

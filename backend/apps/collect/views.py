@@ -48,6 +48,17 @@ class CollectSourceViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
         if not source.enabled:
             return Response({"detail": "這個來源停用中"}, status=status.HTTP_409_CONFLICT)
         job, created = runner.start_job(source, request.user)
+        if created:
+            from apps.audit import services as audit
+
+            audit.record(
+                request,
+                audit.AuditAction.RUN,
+                target_type="collectsource",
+                target_id=source.pk,
+                target_name=source.name,
+                node=source.node,
+            )
         return Response(
             JobSerializer(job).data, status=status.HTTP_202_ACCEPTED if created else status.HTTP_409_CONFLICT
         )
@@ -71,6 +82,16 @@ class JobViewSet(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         job = runner.request_cancel(self.get_object())
+        from apps.audit import services as audit
+
+        audit.record(
+            request,
+            audit.AuditAction.CANCEL,
+            target_type="job",
+            target_id=job.pk,
+            target_name=str(job),
+            node=job.source.node,
+        )
         return Response(JobSerializer(job).data)
 
 

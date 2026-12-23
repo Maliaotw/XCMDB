@@ -76,7 +76,7 @@ class BusinessNodeViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
         parent = serializer.validated_data.get("parent")
         if not services.has_on_node(self.request.user, self.change_permission, parent):
             raise exceptions.PermissionDenied("你不能在這個節點底下新增")
-        serializer.save()
+        self.audited_save(serializer)
 
     def perform_update(self, serializer):
         if "parent" in serializer.validated_data:
@@ -85,7 +85,7 @@ class BusinessNodeViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
                 self.request.user, self.change_permission, parent
             ):
                 raise exceptions.PermissionDenied("你不能把節點移到那裡")
-        serializer.save()
+        self.audited_save(serializer)
 
     @extend_schema(operation_id="business_nodes_tree", responses=BusinessTreeSerializer, summary="業務線樹（含資源數）")
     @action(detail=False, methods=["get"], pagination_class=None, filter_backends=[])

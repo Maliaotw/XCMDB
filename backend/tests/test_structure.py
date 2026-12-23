@@ -19,6 +19,9 @@ COVERED_ELSEWHERE = {
     "jobs": "test_collect_scope.py",
     "changes": "test_collect_scope.py",
     "attribution-rules": "test_collect_scope.py",
+    "audit-logs": "test_audit.py",
+    "approvals": "test_vm_requests.py",
+    "vm-requests": "test_vm_requests.py",
 }
 
 PUBLIC_VIEWS = {"LoginView", "RefreshView", "LogoutView"}

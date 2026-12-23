@@ -21,6 +21,12 @@ ALL_GET_URLS = [f"/api/v1/{e}" for e in SCOPED_ENDPOINTS + PLATFORM_ENDPOINTS] +
     "/api/v1/collect-sources",
     "/api/v1/jobs",
     "/api/v1/changes",
+    "/api/v1/audit-logs",
+    "/api/v1/timeline",
+    "/api/v1/approvals",
+    "/api/v1/vm-requests",
+    "/api/v1/me/tokens",
+    "/api/v1/users/1/permissions",
 ]
 
 

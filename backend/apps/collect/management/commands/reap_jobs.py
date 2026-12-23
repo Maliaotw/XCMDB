@@ -14,10 +14,11 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
 from apps.collect.runner import reap_stale
+from apps.provision.runner import reap_stale as reap_provisioning
 
 
 class Command(BaseCommand):
-    help = "把 worker 中斷的採集任務重新排隊（超過重試次數就標成失敗）"
+    help = "把 worker 中斷的採集任務和 VM 佈建重新排隊（超過重試次數就標成失敗）"
 
     def add_arguments(self, parser):
         parser.add_argument("--every", type=float, default=0, help="每幾秒跑一次；0＝只跑一次")
@@ -29,6 +30,9 @@ class Command(BaseCommand):
             n = reap_stale()
             if n:
                 self.stdout.write(f"reaper: {n} job(s) reaped")
+            n = reap_provisioning()
+            if n:
+                self.stdout.write(f"reaper: {n} VM request(s) re-queued")
             if not every:
                 return
             time.sleep(every)

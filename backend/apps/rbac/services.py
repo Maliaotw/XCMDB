@@ -30,6 +30,32 @@ class Scope:
             return False
         return any(path.startswith(p) for p in self.paths)
 
+    def intersect(self, other: Scope) -> Scope:
+        """Both scopes at once (an API token's limit on its owner's grants, a reader's view of someone else's)."""
+        if self.everything:
+            return other
+        if other.everything:
+            return self
+        kept: set[str] = set()
+        for p in self.paths:
+            for o in other.paths:
+                if p.startswith(o):
+                    kept.add(p)
+                elif o.startswith(p):
+                    kept.add(o)
+        return Scope(paths=_minimal(kept))
+
+    def q_path(self, field_name: str) -> models.Q:
+        """Like `q`, for a column that stores a node path snapshot ("" = platform-level / 未歸屬)."""
+        if self.everything:
+            return models.Q()
+        if not self.paths:
+            return models.Q(pk__in=[])
+        q = models.Q()
+        for p in self.paths:
+            q |= models.Q(**{f"{field_name}__startswith": p})
+        return q
+
     def q(self, field_name: str) -> models.Q:
         """Q object that keeps rows whose `field_name` node is inside this scope."""
         if self.everything:
@@ -41,6 +67,15 @@ class Scope:
         for p in self.paths:
             q |= models.Q(**{lookup: p})
         return q
+
+
+def _minimal(paths) -> tuple[str, ...]:
+    """Drop paths already covered by a shorter one."""
+    kept: list[str] = []
+    for p in sorted(paths, key=len):
+        if not any(p.startswith(k) for k in kept):
+            kept.append(p)
+    return tuple(sorted(kept))
 
 
 EVERYTHING = Scope(everything=True)
@@ -74,13 +109,7 @@ def _grants(user) -> dict[str, Scope]:
         if code in root_codes:
             grants[code] = EVERYTHING
         else:
-            # Drop paths already covered by a shorter granted path.
-            minimal = sorted(paths, key=len)
-            kept: list[str] = []
-            for p in minimal:
-                if not any(p.startswith(k) for k in kept):
-                    kept.append(p)
-            grants[code] = Scope(paths=tuple(sorted(kept)))
+            grants[code] = Scope(paths=_minimal(paths))
     user._xcmdb_grants = grants
     return grants
 
@@ -88,9 +117,12 @@ def _grants(user) -> dict[str, Scope]:
 def scope_for(user, code: str) -> Scope:
     if not user or not user.is_authenticated:
         return NOTHING
-    if user.is_superuser:
-        return EVERYTHING
-    return _grants(user).get(code, NOTHING)
+    scope = EVERYTHING if user.is_superuser else _grants(user).get(code, NOTHING)
+    token = getattr(user, "_xcmdb_token", None)
+    if token is not None:
+        # An API token never does more than its owner can, and only what it was issued for.
+        scope = scope.intersect(token.limit_for(code))
+    return scope
 
 
 def has_any(user, code: str) -> bool:
@@ -121,14 +153,18 @@ def visible_node_ids(user, code: str = "business.view") -> tuple[set[int], set[i
 
 
 def grants_summary(user) -> dict:
-    from apps.org.models import BusinessNode
-
     from .registry import CODES
 
-    if user.is_superuser:
-        return {code: {"everything": True, "node_ids": []} for code in sorted(CODES)}
+    return summarize({code: scope_for(user, code) for code in sorted(CODES)})
+
+
+def summarize(scopes: dict[str, Scope]) -> dict:
+    from apps.org.models import BusinessNode
+
     out = {}
-    for code, scope in sorted(_grants(user).items()):
+    for code, scope in sorted(scopes.items()):
+        if scope.empty:
+            continue
         ids = [int(p.strip("/").split("/")[-1]) for p in scope.paths]
         out[code] = {"everything": scope.everything, "node_ids": sorted(ids)}
     # keep only nodes that still exist

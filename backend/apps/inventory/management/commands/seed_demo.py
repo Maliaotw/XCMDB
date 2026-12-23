@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.assets.models import IDC, Device, DeviceKind, Rack
@@ -80,10 +81,16 @@ class Command(BaseCommand):
             self._virtualization()
             self._cloud()
             self._collect()
+            self._requests()
         self._report()
 
     # ------------------------------------------------------------------ helpers
     def _wipe(self):
+        from apps.approvals.models import ApprovalRequest
+        from apps.provision.models import VMRequest
+
+        VMRequest.objects.all().delete()
+        ApprovalRequest.objects.all().delete()
         AttributionRule.objects.all().delete()
         CollectSource.objects.all().delete()  # jobs and change records go with it
         RoleBinding.objects.all().delete()
@@ -425,6 +432,60 @@ class Command(BaseCommand):
         AttributionRule.objects.create(
             priority=10, match=RuleMatch.NAME_PREFIX, value="bastion-", node=self.env_nodes[("dc-net", "prod")]
         )
+
+    def _requests(self):
+        """Two VM 申請 so the 審批 page isn't empty: one waiting for admin, one already built (simulated)."""
+        from apps.approvals import services as approvals
+        from apps.approvals.models import ApprovalKind
+        from apps.provision.models import RequestStatus, VMRequest
+
+        ops, admin = self.demo_users["ops"], self.demo_users["admin"]
+        cluster = Cluster.objects.order_by("vcenter__name", "name").first()
+        prod = self.env_nodes[("pay-api", "prod")]
+        now = timezone.now()
+        for name, cpu, mem, status in [("pay-api-prod-new-01", 4, 8, "pending"), ("pay-api-prod-new-00", 2, 4, "done")]:
+            approval = approvals.open_request(
+                kind=ApprovalKind.VM_PROVISION,
+                title=f"VM 申請：{name}（{cpu} vCPU / {mem} GB / 60 GB）",
+                node=prod,
+                requester=ops,
+            )
+            req = VMRequest.objects.create(
+                requester=ops,
+                node=prod,
+                cluster=cluster,
+                name=name,
+                cpu=cpu,
+                memory_gb=mem,
+                reason="支付 API 擴容（示範資料）",
+                status=RequestStatus.PENDING,
+                approval=approval,
+                submitted_at=now,
+            )
+            if status == "done":
+                vm = VirtualMachine.objects.create(
+                    name=name,
+                    uuid=f"seed-request-{req.pk}",
+                    cpu=cpu,
+                    memory_gb=mem,
+                    disk_gb=60,
+                    node=prod,
+                    owner=ops,
+                    hypervisor=cluster.hypervisors.order_by("name").first(),
+                    os="Ubuntu 24.04",
+                )
+                type(approval).objects.filter(pk=approval.pk).update(
+                    status="approved", decided_by=admin, decided_at=now
+                )
+                VMRequest.objects.filter(pk=req.pk).update(
+                    status=RequestStatus.DONE,
+                    vm=vm,
+                    vm_uuid=vm.uuid,
+                    provisioner="sim",
+                    attempts=1,
+                    finished_at=now,
+                    log="（示範資料）已核准並模擬佈建完成\n",
+                )
 
     def _report(self):
         total = Resource.objects.count()

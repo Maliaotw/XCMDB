@@ -12,11 +12,23 @@ class PermissionSerializer(serializers.ModelSerializer):
 
 
 class RoleSerializer(serializers.ModelSerializer):
-    permissions = serializers.SlugRelatedField(slug_field="code", many=True, read_only=True)
+    permissions = serializers.SlugRelatedField(slug_field="code", many=True, queryset=Permission.objects.all())
+    binding_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Role
-        fields = ["id", "code", "name", "description", "builtin", "permissions"]
+        fields = ["id", "code", "name", "description", "builtin", "permissions", "binding_count"]
+        read_only_fields = ["builtin"]
+
+    def validate_permissions(self, value):
+        if not value:
+            raise serializers.ValidationError("角色至少要有一個權限碼")
+        return value
+
+    def validate_code(self, value):
+        if self.instance is not None and value != self.instance.code:
+            raise serializers.ValidationError("角色代碼建立後不能改")
+        return value
 
 
 class RoleBindingSerializer(serializers.ModelSerializer):
@@ -56,3 +68,10 @@ class MyPermissionsSerializer(serializers.Serializer):
     is_superuser = serializers.BooleanField()
     codes = serializers.ListField(child=serializers.CharField())
     scopes = serializers.DictField(child=ScopeSerializer())
+
+
+class EffectivePermissionsSerializer(serializers.Serializer):
+    user = UserBriefSerializer()
+    is_superuser = serializers.BooleanField()
+    scopes = serializers.DictField(child=ScopeSerializer(), help_text="只列出你自己 rbac.view 範圍內看得到的部分")
+    bindings = RoleBindingSerializer(many=True)

@@ -17,9 +17,12 @@ PERMISSIONS: list[tuple[str, str, str]] = [
     ("job.view", "檢視採集來源、任務與變更紀錄", "採集"),
     ("job.run", "觸發與取消採集任務", "採集"),
     ("collect.change", "管理採集來源與歸屬規則", "採集"),
-    # Reserved for later phases; defined now so roles don't change shape later.
-    ("config.push", "下發配置", "配置"),
     ("audit.view", "檢視稽核紀錄", "稽核"),
+    ("request.view", "檢視申請單與審批", "申請"),
+    ("vm.request", "送出 VM 申請", "申請"),
+    ("approval.decide", "核准或駁回申請", "申請"),
+    # Reserved for phase 4; defined now so roles don't change shape later.
+    ("config.push", "下發配置", "配置"),
 ]
 
 CODES = {code for code, _, _ in PERMISSIONS}
@@ -40,12 +43,22 @@ BUILTIN_ROLES: dict[str, dict] = {
             "business.view",
             "job.view",
             "job.run",
+            "request.view",
+            "vm.request",
             "config.push",
         ],
     },
     "viewer": {
         "name": "唯讀稽核",
         "description": "只能看；綁在公司節點就是全公司唯讀稽核。",
-        "permissions": ["resource.view", "idc.view", "business.view", "rbac.view", "audit.view", "job.view"],
+        "permissions": [
+            "resource.view",
+            "idc.view",
+            "business.view",
+            "rbac.view",
+            "audit.view",
+            "job.view",
+            "request.view",
+        ],
     },
 }

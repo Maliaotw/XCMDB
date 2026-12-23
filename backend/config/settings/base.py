@@ -37,6 +37,9 @@ INSTALLED_APPS = [
     "apps.cloud",
     "apps.dashboard",
     "apps.collect",
+    "apps.audit",
+    "apps.approvals",
+    "apps.provision",
 ]
 
 MIDDLEWARE = [
@@ -91,7 +94,15 @@ STORAGES = {
 }
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.auth.JWTAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.accounts.auth.JWTAuthentication",
+        "apps.accounts.tokens.ApiTokenAuthentication",
+    ],
+    # Per user (or per IP before login). Counters live in the shared DB cache below.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
@@ -102,7 +113,11 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "core.exceptions.problem_exception_handler",
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "login": env("THROTTLE_LOGIN", default="10/min"),
+        "anon": env("THROTTLE_ANON", default="60/min"),
+        "user": env("THROTTLE_USER", default="600/min"),
+    },
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
     # How many reverse proxies sit in front of Django. 0 = ignore X-Forwarded-For (direct hits);
     # compose sets 1 for nginx. Used by throttling and the login log.
@@ -136,7 +151,7 @@ REFRESH_COOKIE_SAMESITE = "Strict"
 SPECTACULAR_SETTINGS = {
     "TITLE": "XCMDB API",
     "DESCRIPTION": "XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。",
-    "VERSION": "2.0.0-phase2",
+    "VERSION": "2.0.0-phase3",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
@@ -157,6 +172,12 @@ SPECTACULAR_SETTINGS = {
         "SourceKindEnum": "apps.collect.models.SourceKind",
         "ChangeActionEnum": "apps.collect.models.ChangeAction",
         "RuleMatchEnum": "apps.collect.models.RuleMatch",
+        "AuditActionEnum": "apps.audit.models.AuditAction",
+        "ApprovalStatusEnum": "apps.approvals.models.ApprovalStatus",
+        "ApprovalKindEnum": "apps.approvals.models.ApprovalKind",
+        "VMRequestStatusEnum": "apps.provision.models.RequestStatus",
+        "GuestOSEnum": "apps.provision.models.GuestOS",
+        "ProvisionerEnum": "apps.provision.models.Provisioner",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
