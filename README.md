@@ -57,6 +57,16 @@ compose 會開 5 台裝 sshd 的假主機（支付 API 的 prod 3 台、staging 
 3. 目標換成整個「支付 API」正式下發：含 prod，會等審批 → `admin` 在「審批」核准。想看失敗：`docker compose stop fakehost-3` 再下發，那台「連不上」，開回來後按「重跑失敗的主機」。
 4. 選舊版本「用這版重跑」就是回滾；`docker compose exec fakehost-4 cat /etc/nginx/http.d/xcmdb-app.conf` 看主機上的檔案。
 
+### 試試納管、負載、拓樸（第五期）
+
+40 台主機裝了 agent：5 台假主機容器裡跑真的 `xcmdb-agent`（[agent/](agent/)），33 台由 `agent-sim` 送模擬回報，2 台刻意失聯。
+
+1. 用 `ops` 登入 → 儀表板的「納管狀態」：已納管、失聯、未納管各幾台（只算主機）。點「失聯」看是哪台。
+2. 「資源清單」搜尋 `pay-api-prod-web-01` → 詳情「負載與進程 →」：CPU、記憶體、load、網路曲線，前 20 個進程、監聽埠（都是容器裡真的 agent 回報的）。
+3. `docker compose stop fakehost-5` 等 5 分鐘：pay-api-staging-web-02 變「失聯」；`docker compose start fakehost-5` 就回來。
+4. 「拓樸圖」：業務線視圖從「支付」看到用到的 VM、實體機、雲主機，再到 ESXi、機櫃、Region；網路視圖裡別條線的交換器只顯示「範圍外的設備」。點主機開它的負載頁。
+5. 沒裝 agent 的支付主機：主機頁「註冊 Agent」拿到金鑰（只顯示一次），在自己電腦 `pipx install ./agent` 後照畫面上的設定跑 `xcmdb-agent`。
+
 重建資料：`docker compose down -v && docker compose up --build`
 
 Django admin（`/admin/`）需要另外建超級使用者：`docker compose exec backend python manage.py createsuperuser`。示範帳號不是超級使用者，才看得出權限範圍。
@@ -136,7 +146,7 @@ just e2e    # Playwright，要先 docker compose up
 
 - 每個功能照固定步驟做：說清楚目標 → 先定資料形狀 → 先寫失敗的測試 → 實作 → 對抗審查 → 在真的介面上驗證 → 寫驗收紀錄。
 - 「做完」要有證據：`just verify` 會起一套隔離的乾淨環境，跑健康檢查、API 旅程、瀏覽器旅程和資料庫讀回，證據留在 `verify-evidence/`，最後清掉環境。
-- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)：[第一期](docs/acceptance/phase-1.md)、[第二期](docs/acceptance/phase-2.md)、[第三期](docs/acceptance/phase-3.md)、[第四期](docs/acceptance/phase-4.md)。
+- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)：[第一期](docs/acceptance/phase-1.md)、[第二期](docs/acceptance/phase-2.md)、[第三期](docs/acceptance/phase-3.md)、[第四期](docs/acceptance/phase-4.md)、[第五期](docs/acceptance/phase-5.md)。
 - 要用完整的 pstack 外掛：在 Claude Code 跑 `/plugin marketplace add cursor/plugins`，再 `/plugin install pstack@cursor-plugins`。
 
 ## 專案結構
@@ -160,18 +170,22 @@ backend/
   apps/provision/   VM 申請狀態機、佈建（vcsim / 模擬）
   apps/configmgmt/  配置下發：模板與版本、變數覆蓋、可下發主機、下發任務；沙盒渲染（rendering.py）、
                     執行器介面與 Ansible／模擬執行器（executors.py）、依業務線產生主機清單（inventory.py）
+  apps/agents/      Agent：HMAC 簽章驗證（auth.py）、回報、納管狀態與 7 天負載（services.py）、模擬 agent（sim.py）
+  apps/topology/    實體連線（Link）與四種拓樸視圖（graph.py），依範圍過濾
   openapi.yaml      API 契約（CI 會檢查是否過期）
 frontend/
   src/api/          axios 實例（token、refresh）＋ Orval 產生的程式碼
   src/stores/       登入者與權限
   src/views/        登入、儀表板、資源清單（業務線樹）、機房與機櫃、機櫃圖、虛擬化、雲資源、採集任務、變更紀錄、
-                    VM 申請、審批、配置下發、稽核時間軸、權限管理、API Token
+                    VM 申請、審批、配置下發、稽核時間軸、權限管理、API Token、主機詳情、Agent 與納管、拓樸圖
 deploy/nginx/       同網域代理設定
-deploy/fakehost/    配置下發的假主機（sshd + python3 + nginx）
+agent/              xcmdb-agent（Python 3.12+、httpx、psutil，可 pipx install）
+deploy/fakehost/    配置下發與 agent 的假主機（sshd + python3 + nginx + xcmdb-agent）
 scripts/verify.sh   一鍵驗證（launch / doctor / drive / cleanup）
 scripts/verify_collect.py  第二期旅程：對模擬器採集、冪等、消失、重試、殺 worker
 scripts/verify_flow.py     第三期旅程：VM 申請 → 核准 → vcsim 建機、稽核、Token、角色
 scripts/verify_config.py   第四期旅程：dry-run、冪等、審批、關一台主機再重跑、回滾，讀回主機上的檔案
+scripts/verify_agent.py    第五期旅程：真 agent 回報、擋重放與過期時間戳、失聯、7 天清理、拓樸範圍
 .claude/skills/verify-xcmdb/  給 agent 的驗證說明與功能地圖（.cursor/skills 連到同一份）
 docs/acceptance/    驗收紀錄
 compose.yaml        本機一鍵啟動
@@ -183,7 +197,7 @@ compose.yaml        本機一鍵啟動
 - [x] **第二期：採集與跨雲**：Collector / CloudProvider 介面、vCenter（vcsim）、iDRAC（Redfish）、AWS（moto）、阿里雲（官方 SDK + 自寫模擬器）、對帳引擎與變更紀錄、依標籤和規則自動歸屬、Celery 任務中心（重試、取消、中斷回收、排程）、虛擬化與雲資源頁面
 - [x] **第三期：稽核、審批、VM 申請、權限管理介面**：append-only 稽核（資料庫擋修改刪除）與合併時間軸、通用審批（只能決定一次、不能審自己）、VM 申請狀態機與 Celery 佈建（vcsim 真的建機）、自訂角色與授權畫面、有效權限、API Token（有範圍、會過期）、速率限制
 - [x] **第四期：配置管理（Ansible 模板下發）**：執行器介面（Ansible via ansible-runner、模擬）、模板是沙盒渲染的資料、版本與回滾、變數依業務線 → 環境 → 主機覆蓋、主機清單從 CMDB 產生、dry-run 逐台差異、prod 走審批、逐台結果與重跑失敗的主機、5 台 SSH 假主機
-- [ ] 第五期：納管狀態、負載、拓樸圖
+- [x] **第五期：納管狀態、負載、拓樸圖**：xcmdb-agent（HMAC-SHA256 + 時間戳 + nonce 擋重放）、已納管／失聯／未納管、負載快照與 7 天歷史、主機詳情（曲線、前 20 個進程、監聽埠）、實體連線與四種拓樸視圖（業務線、網路、虛擬化、雲端，Vue Flow + elkjs），範圍外的鄰居遮成「範圍外的設備」
 - [ ] 第六期：公開上線
 
 ## 授權
