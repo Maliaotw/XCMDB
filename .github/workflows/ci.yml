@@ -1,0 +1,91 @@
+# 基本檢查：後端 lint + Django 設定檢查 + 在 MySQL 5.7 上跑完遷移，前端能打包。
+# 舊版程式（Django 2.1、Python 3.8、Vue 2），環境照 compose/django/Dockerfile。
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install ruff==0.17.8
+      # 只抓會讓程式跑不起來的錯：語法錯誤、未定義的名稱。
+      # client/plugins/linux/sysinfo.py 是 Python 2 寫法的舊檔，沒有被任何程式引用，先排除。
+      - run: >
+          ruff check --target-version py38 --select E9,F7,F82
+          --extend-exclude client/plugins/linux/sysinfo.py
+          backend client
+
+  backend:
+    runs-on: ubuntu-24.04
+    container: python:3.8-slim-bookworm
+    services:
+      mysql:
+        image: mysql:5.7
+        env:
+          MYSQL_ROOT_PASSWORD: ci-password
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - name: 系統套件（python-ldap 編譯需要）
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential libldap2-dev libsasl2-dev
+      - name: 安裝 Python 套件
+        # 和 Dockerfile 一樣用 legacy resolver（django-celery-beat 2.0 和 Django 2.1 的版本要求互相衝突）；
+        # 新版 pip 讀不了舊套件的版本寫法，所以鎖在 22.3.1。
+        run: |
+          pip install pip==22.3.1
+          pip install -r backend/requirements.txt -c .github/ci-constraints.txt --use-deprecated=legacy-resolver
+      - name: 產生 CI 用設定檔
+        # 設定從 backend/.dev.env 讀；用範例檔改成 CI 專用的假值。資料庫主機名稱 mysql 就是上面的 service。
+        run: |
+          sed -e 's/^MYSQL_ROOT_PASSWORD=.*/MYSQL_ROOT_PASSWORD=ci-password/' \
+              -e 's/^SECRET_KEY=.*/SECRET_KEY=ci-only-not-a-secret/' \
+              backend/.example.env > backend/.dev.env
+          mkdir -p backend/logs
+      - name: 建立 utf8mb4 資料庫
+        # MySQL 5.7 預設是 latin1，初始資料有中文，會寫不進去
+        run: >
+          python -c "import pymysql; pymysql.connect(host='mysql', user='root', password='ci-password')
+          .cursor().execute('CREATE DATABASE cmdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')"
+      - name: Django 設定檢查
+        working-directory: backend/cmdb
+        run: python manage.py check
+      - name: Model 和 migration 一致
+        working-directory: backend/cmdb
+        run: python manage.py makemigrations --check --dry-run
+      - name: 在乾淨的 MySQL 5.7 上跑完全部 migration
+        working-directory: backend/cmdb
+        run: python manage.py migrate --noinput
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run: { working-directory: frontend }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - run: yarn install --frozen-lockfile
+      # Vue CLI 3（webpack 4）在新版 Node 需要舊的 OpenSSL 雜湊演算法
+      - run: yarn build
+        env: { NODE_OPTIONS: --openssl-legacy-provider }

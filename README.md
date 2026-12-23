@@ -1,5 +1,7 @@
 # XCMDB
 
+[![ci](https://github.com/Maliaotw/XCMDB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Maliaotw/XCMDB/actions/workflows/ci.yml)
+
 機房資產管理系統：記錄實體伺服器、虛擬機、網路設備、機房與機櫃，並定期從 vSphere、ESXi、iDRAC 自動採集資源資訊。
 
 - **資產管理**：實體伺服器、網路設備、儲存設備集中管理，可依名稱、類型、狀態、機櫃篩選。
