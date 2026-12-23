@@ -30,6 +30,10 @@ class Cancelled(Exception):  # noqa: N818 — it is a signal, not an error
     """The job was cancelled between two steps."""
 
 
+class Superseded(Exception):  # noqa: N818
+    """Another attempt owns the job now (the reaper re-queued it); this attempt must not write."""
+
+
 #: Item kinds the reconciler understands, in the order it applies them (parents first).
 STRUCTURE_KINDS = ("cluster", "hypervisor", "region", "vpc")
 RESOURCE_KINDS = ("server", "vm", "cloud_instance", "cloud_database")

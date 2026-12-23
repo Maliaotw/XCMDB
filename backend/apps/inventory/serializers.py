@@ -25,7 +25,7 @@ class ResourceSerializer(NodeLabelMixin, serializers.ModelSerializer):
     managed_state_label = serializers.CharField(source="get_managed_state_display", read_only=True)
     node_label = serializers.SerializerMethodField()
     owner_detail = UserBriefSerializer(source="owner", read_only=True)
-    collected_by_name = serializers.CharField(source="collected_by.name", read_only=True, default=None)
+    collected_by_name = serializers.SerializerMethodField(help_text="看不到的來源顯示「（範圍外）」")
 
     class Meta:
         model = Resource
@@ -59,6 +59,12 @@ class ResourceSerializer(NodeLabelMixin, serializers.ModelSerializer):
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_node_label(self, obj):
         return super().get_node_label(obj)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_collected_by_name(self, obj):
+        from apps.collect.visibility import source_name
+
+        return source_name(self.context.get("request"), obj.collected_by)
 
     def validate_tags(self, value):
         if not isinstance(value, dict):

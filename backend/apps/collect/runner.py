@@ -8,17 +8,18 @@ message is harmless — `run_job` claims the row under a lock and does nothing u
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import F, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
 
 from .collectors import CollectError, Credentials, get_collector
-from .collectors.base import Cancelled
+from .collectors.base import Cancelled, Superseded
 from .models import ACTIVE_STATUSES, CollectSource, Job, JobStatus, JobTrigger
 from .reconcile import Reconciler
 
@@ -42,6 +43,7 @@ STAT_LABEL = {
     "restored": "重新出現",
     "assigned": "自動歸屬",
     "unchanged": "沒變",
+    "skipped": "略過",
 }
 
 
@@ -65,7 +67,9 @@ def enqueue(job: Job, countdown: int = 0) -> None:
     transaction.on_commit(send)
 
 
-def start_job(source: CollectSource, user=None, trigger: str = JobTrigger.MANUAL) -> tuple[Job, bool]:
+def start_job(
+    source: CollectSource, user=None, trigger: str = JobTrigger.MANUAL, _retried: bool = False
+) -> tuple[Job, bool]:
     """(job, created). If the source already has an active job, that job is returned instead."""
     try:
         with transaction.atomic():
@@ -77,11 +81,37 @@ def start_job(source: CollectSource, user=None, trigger: str = JobTrigger.MANUAL
             )
     except IntegrityError:
         existing = Job.objects.filter(source=source, status__in=ACTIVE_STATUSES).first()
-        if existing is None:  # it finished between our insert and this read; try once more
-            return start_job(source, user, trigger)
-        return existing, False
+        if existing is not None:
+            return existing, False
+        if _retried:  # not the one-active-job race (e.g. the source was just deleted): don't loop
+            raise
+        return start_job(source, user, trigger, _retried=True)  # it finished between insert and read
     enqueue(job)
     return job, True
+
+
+class _Heartbeat(threading.Thread):
+    """Beats the job's heartbeat from its own thread (own DB connection, own transaction), so a
+    long collect or a long reconcile transaction never looks like a dead worker to the reaper."""
+
+    def __init__(self, job: Job):
+        super().__init__(daemon=True, name=f"heartbeat-job-{job.pk}")
+        self.job_id, self.attempt = job.pk, job.attempts
+        self.interval = max(1.0, settings.COLLECT_STALE_SECONDS / 4)
+        self.stopped = threading.Event()
+
+    def run(self):
+        try:
+            while not self.stopped.wait(self.interval):
+                Job.objects.filter(pk=self.job_id, status=JobStatus.RUNNING, attempts=self.attempt).update(
+                    heartbeat_at=timezone.now()
+                )
+        finally:
+            connection.close()
+
+    def stop(self):
+        self.stopped.set()
+        self.join(timeout=5)
 
 
 class _Progress:
@@ -99,13 +129,22 @@ class _Progress:
 
 def _claim(job_id: int) -> Job | None:
     with transaction.atomic():
-        job = Job.objects.select_for_update().select_related("source").filter(pk=job_id).first()
+        # Lock only the job row: locking the joined source too would wait on (and deadlock with)
+        # a reconcile of the same source that holds it.
+        job = Job.objects.select_for_update(of=("self",)).select_related("source").filter(pk=job_id).first()
         if job is None or job.status != JobStatus.PENDING:
             return None  # finished, cancelled, or already claimed by another worker
         now = timezone.now()
+        stop = None
         if job.cancel_requested:
-            job.status, job.finished_at = JobStatus.CANCELLED, now
-            job.log += _line("開始前已取消")
+            stop = (JobStatus.CANCELLED, "開始前已取消")
+        elif not job.source.enabled:
+            stop = (JobStatus.CANCELLED, "來源已停用，不執行")
+        elif job.attempts >= job.max_attempts:
+            stop = (JobStatus.FAILED, f"已執行 {job.attempts} 次，不再重試")
+        if stop is not None:
+            job.status, job.finished_at = stop[0], now
+            job.log += _line(stop[1])
             job.save(update_fields=["status", "finished_at", "log"])
             return None
         job.status = JobStatus.RUNNING
@@ -119,8 +158,17 @@ def _claim(job_id: int) -> Job | None:
         return job
 
 
-def _finish(job: Job, status: str, message: str, **fields) -> None:
-    append_log(job.pk, message, status=status, finished_at=timezone.now(), **fields)
+def _current(job: Job):
+    """This attempt still owns the job (fencing: the reaper may have handed it to another worker)."""
+    return Job.objects.filter(pk=job.pk, status=JobStatus.RUNNING, attempts=job.attempts)
+
+
+def _finish(job: Job, status: str, message: str, **fields) -> bool:
+    return bool(
+        _current(job).update(
+            log=Concat(F("log"), Value(_line(message))), status=status, finished_at=timezone.now(), **fields
+        )
+    )
 
 
 def run_job(job_id: int) -> None:
@@ -129,6 +177,8 @@ def run_job(job_id: int) -> None:
         return
     source = job.source
     progress = _Progress(job)
+    heartbeat = _Heartbeat(job)
+    heartbeat.start()
     try:
         delay = int(source.config.get("debug_delay_seconds") or 0) if settings.COLLECT_ALLOW_DEBUG_DELAY else 0
         for i in range(delay):
@@ -144,28 +194,31 @@ def run_job(job_id: int) -> None:
         _finish(job, JobStatus.SUCCEEDED, f"對帳完成：{summary}", progress=100, stats=stats)
     except Cancelled:
         _finish(job, JobStatus.CANCELLED, "已取消（還沒寫入任何變更）")
+    except Superseded:
+        log.warning("collect job %s attempt %s was superseded; its result was discarded", job.pk, job.attempts)
     except Exception as exc:  # every failure is retried up to max_attempts, with its reason kept
         reason = str(exc) if isinstance(exc, CollectError) else f"{exc.__class__.__name__}: {exc}"
         if not isinstance(exc, CollectError):
             log.exception("collect job %s crashed", job.pk)
         _retry_or_fail(job, reason, retryable=getattr(exc, "retryable", True))
+    finally:
+        heartbeat.stop()
 
 
 def _retry_or_fail(job: Job, reason: str, retryable: bool = True) -> None:
-    job.refresh_from_db(fields=["attempts", "max_attempts", "status"])
     if not retryable:
         _finish(job, JobStatus.FAILED, f"失敗：{reason}；這是設定問題，重試也不會好，請修改來源後再跑", error=reason)
     elif job.attempts < job.max_attempts:
         backoff = settings.COLLECT_RETRY_BACKOFF
         countdown = backoff[min(job.attempts - 1, len(backoff) - 1)] if backoff else 0
         with transaction.atomic():
-            append_log(
-                job.pk,
-                f"第 {job.attempts} 次失敗：{reason}；{countdown} 秒後重試",
+            moved = _current(job).update(
+                log=Concat(F("log"), Value(_line(f"第 {job.attempts} 次失敗：{reason}；{countdown} 秒後重試"))),
                 status=JobStatus.PENDING,
                 error=reason,
             )
-            enqueue(job, countdown=countdown)
+            if moved:
+                enqueue(job, countdown=countdown)
     else:
         _finish(job, JobStatus.FAILED, f"第 {job.attempts} 次失敗：{reason}；不再重試", error=reason)
 

@@ -12,6 +12,12 @@ class CloudAccountViewSet(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
     scope_field = None
     filterset_fields = ["provider"]
 
+    def get_queryset(self):
+        from apps.collect.visibility import line_owned_hidden
+
+        # Platform-level, except accounts a business line's own source brought in.
+        return super().get_queryset().exclude(pk__in=line_owned_hidden(self.request.user, "cloud_account"))
+
 
 class CloudInstanceViewSet(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
     queryset = CloudInstance.objects.select_related("region__account", "vpc")

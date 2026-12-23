@@ -41,7 +41,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Virtualization inventory is platform-level; phase 2 collectors write it.
+ * vCenters a business line's own source brought in stay inside that line.
  */
 export const vcentersList = (
     params?: MaybeRefOrGetter<VcentersListParams>,
@@ -89,7 +89,7 @@ export type VcentersListQueryResult = NonNullable<Awaited<ReturnType<typeof vcen
 export type VcentersListQueryError = ErrorType<unknown>
 
 
-/** Virtualization inventory is platform-level; phase 2 collectors write it. */
+/** vCenters a business line's own source brought in stay inside that line. */
 export function useVcentersList<TData = Awaited<ReturnType<typeof vcentersList>>, TError = ErrorType<unknown>>(
  params?: MaybeRefOrGetter<VcentersListParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof vcentersList>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -110,7 +110,7 @@ export function useVcentersList<TData = Awaited<ReturnType<typeof vcentersList>>
 
 
 /**
- * Virtualization inventory is platform-level; phase 2 collectors write it.
+ * vCenters a business line's own source brought in stay inside that line.
  */
 export const vcentersRetrieve = (
     id: MaybeRefOrGetter<number>,
@@ -157,7 +157,7 @@ export type VcentersRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type VcentersRetrieveQueryError = ErrorType<unknown>
 
 
-/** Virtualization inventory is platform-level; phase 2 collectors write it. */
+/** vCenters a business line's own source brought in stay inside that line. */
 export function useVcentersRetrieve<TData = Awaited<ReturnType<typeof vcentersRetrieve>>, TError = ErrorType<unknown>>(
  id: MaybeRefOrGetter<number>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof vcentersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient

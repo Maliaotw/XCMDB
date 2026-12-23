@@ -25,7 +25,7 @@ def test_first_run_creates_and_second_identical_run_changes_nothing(world):
     assert first["created"] == 3
     count = ChangeRecord.objects.count()
     second = run(src, snap)
-    assert second == {"created": 0, "updated": 0, "gone": 0, "restored": 0, "unchanged": 3, "assigned": 0}
+    assert second == {"created": 0, "updated": 0, "gone": 0, "restored": 0, "unchanged": 3, "assigned": 0, "skipped": 0}
     assert ChangeRecord.objects.count() == count, "same snapshot twice must not add change records"
 
 
@@ -173,16 +173,17 @@ def test_two_sources_cannot_share_one_cloud_account(world):
     first = aws_source("first")
     second = aws_source("second")
     run(first, cloud_snapshot([("i-1", "x", {})], account="777"))
-    with pytest.raises(ConfigError, match="已經由來源「first」採集"):
+    with pytest.raises(ConfigError, match="已經由另一個來源採集") as err:
         run(second, cloud_snapshot([("i-1", "x", {})], account="777"))
+    assert "first" not in str(err.value), "the other source isn't named (the caller may not see it)"
 
 
-def test_a_vm_reported_by_another_source_is_not_stolen(world):
-    from apps.collect.collectors.base import ConfigError
-
+def test_a_vm_reported_by_another_source_is_skipped_not_stolen(world):
     from .collect_helpers import vc_source
 
     a, b = vc_source("vc-a"), vc_source("vc-b")
     run(a, vc_snapshot([("u-same", "vm-1", {})]))
-    with pytest.raises(ConfigError, match="不能由兩個來源回報"):
-        run(b, vc_snapshot([("u-same", "vm-1", {})]))
+    stats = run(b, vc_snapshot([("u-same", "vm-1-renamed", {}), ("u-b", "vm-b", {})]))
+    assert stats["skipped"] == 1 and stats["created"] == 1
+    vm = VirtualMachine.objects.get(uuid="u-same")
+    assert vm.collected_by == a and vm.name == "vm-1"

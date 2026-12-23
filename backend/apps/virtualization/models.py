@@ -42,7 +42,7 @@ class Hypervisor(models.Model):
     device = models.OneToOneField(
         Device, null=True, blank=True, on_delete=models.SET_NULL, related_name="hypervisor", verbose_name="實體機"
     )
-    name = models.CharField("主機名稱", max_length=128, unique=True)
+    name = models.CharField("主機名稱", max_length=128, db_index=True)
     external_id = models.CharField("來源端 ID", max_length=64, blank=True, editable=False)
     ip = models.GenericIPAddressField("IP", null=True, blank=True)
     version = models.CharField("ESXi 版本", max_length=32, blank=True)
@@ -53,6 +53,8 @@ class Hypervisor(models.Model):
         verbose_name = "虛擬化主機"
         verbose_name_plural = "虛擬化主機"
         ordering = ["name"]
+        # Two vCenters may both have an "esxi-01"; names only need to be unique inside a cluster.
+        constraints = [models.UniqueConstraint(fields=["cluster", "name"], name="uniq_hypervisor_name_per_cluster")]
 
     def __str__(self) -> str:
         return self.name

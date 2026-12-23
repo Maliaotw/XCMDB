@@ -2,9 +2,11 @@ from django.db.models import Count, Prefetch
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.rbac.drf import ScopedViewSetMixin
+from apps.rbac.services import has_on_node
 
 from . import runner
 from .filters import ChangeFilter, JobFilter
@@ -28,7 +30,7 @@ class CollectSourceViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
     view_permission = "job.view"
     change_permission = "collect.change"
     action_permissions = {"run": "job.run"}
-    filterset_fields = ["kind", "enabled", "node"]
+    filterset_fields = ["kind", "enabled"]
     search_fields = ["name", "endpoint"]
     ordering = ["name"]
 
@@ -84,12 +86,19 @@ class ChangeRecordViewSet(ScopedViewSetMixin, mixins.ListModelMixin, viewsets.Ge
 
 
 class AttributionRuleViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
-    """自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。"""
+    """自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。"""
+
+    # Rules apply to every source, so writing one is a platform decision (collect.change on the
+    # 公司 node). Reading follows the target node: you only see rules that point into your lines.
 
     queryset = AttributionRule.objects.select_related("node")
     serializer_class = AttributionRuleSerializer
-    scope_field = None
+    scope_field = "node"
     view_permission = "job.view"
     change_permission = "collect.change"
-    node_fields = ("node",)
     ordering = ["priority", "id"]
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not has_on_node(request.user, "collect.change", None):
+            raise PermissionDenied("歸屬規則會套用到所有來源，只有平台管理員（綁在公司節點）能改")

@@ -37,7 +37,11 @@ export interface ResourceDetail {
   remark?: string;
   /** @nullable */
   readonly collected_by: number | null;
-  readonly collected_by_name: string;
+  /**
+     * 看不到的來源顯示「（範圍外）」
+     * @nullable
+     */
+  readonly collected_by_name: string | null;
   /** @nullable */
   readonly last_seen_at: string | null;
   /**

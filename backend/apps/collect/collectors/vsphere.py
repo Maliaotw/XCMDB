@@ -169,7 +169,8 @@ class VSphereCollector:
                         "cpu": v.get("config.hardware.numCPU") or 1,
                         "memory_gb": max(1, round((v.get("config.hardware.memoryMB") or 0) / 1024)),
                         "disk_gb": round(disk_bytes / GIB),
-                        "power_state": POWER.get(str(v.get("runtime.powerState")), "off"),
+                        # None = vCenter didn't say (vcsim leaves it empty sometimes): keep what we had
+                        "power_state": POWER.get(str(v.get("runtime.powerState"))),
                     },
                     tags=tags,
                     parent=host._moId if host is not None else None,

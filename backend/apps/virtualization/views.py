@@ -14,12 +14,26 @@ class _Platform(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
     view_permission = "resource.view"
 
 
-class VCenterViewSet(_Platform):
+class _LineOwnedHidden:
+    """vCenters a business line's own source brought in stay inside that line."""
+
+    vcenter_lookup = "pk"
+
+    def get_queryset(self):
+        from apps.collect.visibility import line_owned_hidden
+
+        hidden = line_owned_hidden(self.request.user, "vcenter")
+        return super().get_queryset().exclude(**{f"{self.vcenter_lookup}__in": hidden})
+
+
+class VCenterViewSet(_LineOwnedHidden, _Platform):
     queryset = VCenter.objects.annotate(cluster_count=Count("clusters")).order_by("name")
     serializer_class = VCenterSerializer
 
 
-class ClusterViewSet(_Platform):
+class ClusterViewSet(_LineOwnedHidden, _Platform):
+    vcenter_lookup = "vcenter"
+
     queryset = (
         Cluster.objects.select_related("vcenter")
         .annotate(hypervisor_count=Count("hypervisors"))
@@ -29,7 +43,9 @@ class ClusterViewSet(_Platform):
     filterset_fields = ["vcenter"]
 
 
-class HypervisorViewSet(_Platform):
+class HypervisorViewSet(_LineOwnedHidden, _Platform):
+    vcenter_lookup = "cluster__vcenter"
+
     queryset = (
         Hypervisor.objects.select_related("cluster__vcenter", "device__node")
         .annotate(vm_count=Count("vms"))

@@ -16,7 +16,6 @@ export type CollectSourcesListParams = {
    * * `aliyun` - 阿里雲
    */
   kind?: CollectSourcesListKind;
-  node?: number;
   /** Which field to use when ordering the results. */
   ordering?: string;
   /** A page number within the paginated result set. */

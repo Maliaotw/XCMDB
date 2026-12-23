@@ -7,7 +7,7 @@ paths:
   /api/v1/attribution-rules:
     get:
       operationId: attribution_rules_list
-      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      description: 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
       parameters:
       - name: ordering
         required: false
@@ -46,7 +46,7 @@ paths:
           description: ''
     post:
       operationId: attribution_rules_create
-      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      description: 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
       tags:
       - attribution-rules
       requestBody:
@@ -73,7 +73,7 @@ paths:
   /api/v1/attribution-rules/{id}:
     get:
       operationId: attribution_rules_retrieve
-      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      description: 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
       parameters:
       - in: path
         name: id
@@ -94,7 +94,7 @@ paths:
           description: ''
     put:
       operationId: attribution_rules_update
-      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      description: 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
       parameters:
       - in: path
         name: id
@@ -127,7 +127,7 @@ paths:
           description: ''
     patch:
       operationId: attribution_rules_partial_update
-      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      description: 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
       parameters:
       - in: path
         name: id
@@ -159,7 +159,7 @@ paths:
           description: ''
     delete:
       operationId: attribution_rules_destroy
-      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      description: 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
       parameters:
       - in: path
         name: id
@@ -830,8 +830,8 @@ paths:
   /api/v1/clusters:
     get:
       operationId: clusters_list
-      description: Virtualization inventory is platform-level; phase 2 collectors
-        write it.
+      description: vCenters a business line's own source brought in stay inside that
+        line.
       parameters:
       - name: ordering
         required: false
@@ -875,8 +875,8 @@ paths:
   /api/v1/clusters/{id}:
     get:
       operationId: clusters_retrieve
-      description: Virtualization inventory is platform-level; phase 2 collectors
-        write it.
+      description: vCenters a business line's own source brought in stay inside that
+        line.
       parameters:
       - in: path
         name: id
@@ -919,10 +919,6 @@ paths:
           * `redfish` - iDRAC（Redfish）
           * `aws` - AWS
           * `aliyun` - 阿里雲
-      - in: query
-        name: node
-        schema:
-          type: integer
       - name: ordering
         required: false
         in: query
@@ -1346,8 +1342,8 @@ paths:
   /api/v1/hypervisors:
     get:
       operationId: hypervisors_list
-      description: Virtualization inventory is platform-level; phase 2 collectors
-        write it.
+      description: vCenters a business line's own source brought in stay inside that
+        line.
       parameters:
       - in: query
         name: cluster
@@ -1395,8 +1391,8 @@ paths:
   /api/v1/hypervisors/{id}:
     get:
       operationId: hypervisors_retrieve
-      description: Virtualization inventory is platform-level; phase 2 collectors
-        write it.
+      description: vCenters a business line's own source brought in stay inside that
+        line.
       parameters:
       - in: path
         name: id
@@ -2484,8 +2480,8 @@ paths:
   /api/v1/vcenters:
     get:
       operationId: vcenters_list
-      description: Virtualization inventory is platform-level; phase 2 collectors
-        write it.
+      description: vCenters a business line's own source brought in stay inside that
+        line.
       parameters:
       - name: ordering
         required: false
@@ -2525,8 +2521,8 @@ paths:
   /api/v1/vcenters/{id}:
     get:
       operationId: vcenters_retrieve
-      description: Virtualization inventory is platform-level; phase 2 collectors
-        write it.
+      description: vCenters a business line's own source brought in stay inside that
+        line.
       parameters:
       - in: path
         name: id
@@ -2868,7 +2864,9 @@ components:
           nullable: true
         source_name:
           type: string
+          nullable: true
           readOnly: true
+          description: 看不到的來源顯示「（範圍外）」
         resource:
           type: integer
           readOnly: true
@@ -4923,7 +4921,9 @@ components:
           title: 採集來源
         collected_by_name:
           type: string
+          nullable: true
           readOnly: true
+          description: 看不到的來源顯示「（範圍外）」
         last_seen_at:
           type: string
           format: date-time
@@ -5039,7 +5039,9 @@ components:
           title: 採集來源
         collected_by_name:
           type: string
+          nullable: true
           readOnly: true
+          description: 看不到的來源顯示「（範圍外）」
         last_seen_at:
           type: string
           format: date-time

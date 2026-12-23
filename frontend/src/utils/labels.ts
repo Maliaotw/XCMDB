@@ -135,6 +135,7 @@ export const STAT_LABEL: [string, string][] = [
   ['restored', '重新出現'],
   ['assigned', '自動歸屬'],
   ['unchanged', '沒變'],
+  ['skipped', '略過'],
 ]
 
 export const POWER_LABEL: Record<string, string> = { on: '開機', off: '關機', suspended: '暫停' }

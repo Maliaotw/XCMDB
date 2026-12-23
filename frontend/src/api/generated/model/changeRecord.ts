@@ -14,7 +14,11 @@ export interface ChangeRecord {
   readonly job: number | null;
   /** @nullable */
   readonly source: number | null;
-  readonly source_name: string;
+  /**
+     * 看不到的來源顯示「（範圍外）」
+     * @nullable
+     */
+  readonly source_name: string | null;
   /** @nullable */
   readonly resource: number | null;
   readonly resource_kind: string;

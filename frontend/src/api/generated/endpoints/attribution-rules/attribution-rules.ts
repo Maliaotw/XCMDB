@@ -47,7 +47,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+ * 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
  */
 export const attributionRulesList = (
     params?: MaybeRefOrGetter<AttributionRulesListParams>,
@@ -95,7 +95,7 @@ export type AttributionRulesListQueryResult = NonNullable<Awaited<ReturnType<typ
 export type AttributionRulesListQueryError = ErrorType<unknown>
 
 
-/** 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。 */
+/** 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。 */
 export function useAttributionRulesList<TData = Awaited<ReturnType<typeof attributionRulesList>>, TError = ErrorType<unknown>>(
  params?: MaybeRefOrGetter<AttributionRulesListParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof attributionRulesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -116,7 +116,7 @@ export function useAttributionRulesList<TData = Awaited<ReturnType<typeof attrib
 
 
 /**
- * 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+ * 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
  */
 export const attributionRulesCreate = (
     attributionRuleRequest: MaybeRefOrGetter<AttributionRuleRequest>,
@@ -169,7 +169,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AttributionRulesCreateMutationError = ErrorType<unknown>
     export type AttributionRulesCreateMutationVariables = {data: BodyType<AttributionRuleRequest>}
 
-    /** 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。 */
+    /** 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。 */
 export const useAttributionRulesCreate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attributionRulesCreate>>, TError,AttributionRulesCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationReturnType<
@@ -181,7 +181,7 @@ export const useAttributionRulesCreate = <TError = ErrorType<unknown>,
       return useMutation(getAttributionRulesCreateMutationOptions(options), queryClient);
     }
     /**
- * 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+ * 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
  */
 export const attributionRulesRetrieve = (
     id: MaybeRefOrGetter<number>,
@@ -228,7 +228,7 @@ export type AttributionRulesRetrieveQueryResult = NonNullable<Awaited<ReturnType
 export type AttributionRulesRetrieveQueryError = ErrorType<unknown>
 
 
-/** 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。 */
+/** 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。 */
 export function useAttributionRulesRetrieve<TData = Awaited<ReturnType<typeof attributionRulesRetrieve>>, TError = ErrorType<unknown>>(
  id: MaybeRefOrGetter<number>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof attributionRulesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -249,7 +249,7 @@ export function useAttributionRulesRetrieve<TData = Awaited<ReturnType<typeof at
 
 
 /**
- * 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+ * 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
  */
 export const attributionRulesUpdate = (
     id: MaybeRefOrGetter<number>,
@@ -304,7 +304,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AttributionRulesUpdateMutationError = ErrorType<unknown>
     export type AttributionRulesUpdateMutationVariables = {id: number;data: BodyType<AttributionRuleRequest>}
 
-    /** 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。 */
+    /** 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。 */
 export const useAttributionRulesUpdate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attributionRulesUpdate>>, TError,AttributionRulesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationReturnType<
@@ -316,7 +316,7 @@ export const useAttributionRulesUpdate = <TError = ErrorType<unknown>,
       return useMutation(getAttributionRulesUpdateMutationOptions(options), queryClient);
     }
     /**
- * 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+ * 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
  */
 export const attributionRulesPartialUpdate = (
     id: MaybeRefOrGetter<number>,
@@ -371,7 +371,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AttributionRulesPartialUpdateMutationError = ErrorType<unknown>
     export type AttributionRulesPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedAttributionRuleRequest>}
 
-    /** 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。 */
+    /** 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。 */
 export const useAttributionRulesPartialUpdate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attributionRulesPartialUpdate>>, TError,AttributionRulesPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationReturnType<
@@ -383,7 +383,7 @@ export const useAttributionRulesPartialUpdate = <TError = ErrorType<unknown>,
       return useMutation(getAttributionRulesPartialUpdateMutationOptions(options), queryClient);
     }
     /**
- * 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+ * 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。
  */
 export const attributionRulesDestroy = (
     id: MaybeRefOrGetter<number>,
@@ -434,7 +434,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AttributionRulesDestroyMutationError = ErrorType<unknown>
     export type AttributionRulesDestroyMutationVariables = {id: number}
 
-    /** 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。 */
+    /** 自動歸屬規則. 在內建標籤慣例（business/service/env）之前比對；只列出歸到你範圍內節點的規則，修改要平台管理員。 */
 export const useAttributionRulesDestroy = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attributionRulesDestroy>>, TError,AttributionRulesDestroyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationReturnType<
