@@ -6,7 +6,7 @@ pytestmark = pytest.mark.django_db
 
 SCOPED_ENDPOINTS = ["resources", "devices", "vms", "cloud-instances", "cloud-databases"]
 
-PLATFORM_ENDPOINTS = ["idcs", "racks", "vcenters", "clusters", "hypervisors", "cloud-accounts"]
+PLATFORM_ENDPOINTS = ["idcs", "racks", "vcenters", "clusters", "hypervisors", "cloud-accounts", "attribution-rules"]
 
 ALL_GET_URLS = [f"/api/v1/{e}" for e in SCOPED_ENDPOINTS + PLATFORM_ENDPOINTS] + [
     "/api/v1/business-nodes",
@@ -18,6 +18,9 @@ ALL_GET_URLS = [f"/api/v1/{e}" for e in SCOPED_ENDPOINTS + PLATFORM_ENDPOINTS] +
     "/api/v1/roles",
     "/api/v1/permissions",
     "/api/v1/role-bindings",
+    "/api/v1/collect-sources",
+    "/api/v1/jobs",
+    "/api/v1/changes",
 ]
 
 

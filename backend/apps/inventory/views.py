@@ -19,9 +19,9 @@ class ResourceViewSet(
     PATCH 只改共用欄位：業務線節點、負責人、狀態、標籤、備註（＝指派業務線）。
     """
 
-    queryset = Resource.objects.select_related("owner")
+    queryset = Resource.objects.select_related("owner", "collected_by")
     filterset_class = ResourceFilter
-    ordering_fields = ["name", "kind", "source", "ip", "status", "updated_at"]
+    ordering_fields = ["name", "kind", "source", "ip", "status", "updated_at", "last_seen_at"]
     ordering = ["name", "id"]
     http_method_names = ["get", "patch", "head", "options"]
 

@@ -1,0 +1,193 @@
+"""任務中心：start, run, retry, cancel and reap collection jobs.
+
+State lives in the `Job` row, not in Celery: the broker only carries "run job 42". So a job can
+be retried, cancelled or re-queued by anything that can update a row, and a duplicate or late
+message is harmless — `run_job` claims the row under a lock and does nothing unless it is 排隊中.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.db.models import F, Value
+from django.db.models.functions import Concat
+from django.utils import timezone
+
+from .collectors import CollectError, Credentials, get_collector
+from .collectors.base import Cancelled
+from .models import ACTIVE_STATUSES, CollectSource, Job, JobStatus, JobTrigger
+from .reconcile import Reconciler
+
+log = logging.getLogger(__name__)
+
+
+def _line(message: str) -> str:
+    return f"{timezone.localtime():%H:%M:%S} {message}\n"
+
+
+def append_log(job_id: int, message: str, **fields) -> None:
+    Job.objects.filter(pk=job_id).update(log=Concat(F("log"), Value(_line(message))), **fields)
+
+
+def enqueue(job: Job, countdown: int = 0) -> None:
+    """Send the Celery message after the surrounding transaction commits (never for a rolled-back job)."""
+
+    def send():
+        from .tasks import run_job_task
+
+        result = run_job_task.apply_async((job.pk,), countdown=countdown)
+        Job.objects.filter(pk=job.pk).update(task_id=result.id or "")
+
+    transaction.on_commit(send)
+
+
+def start_job(source: CollectSource, user=None, trigger: str = JobTrigger.MANUAL) -> tuple[Job, bool]:
+    """(job, created). If the source already has an active job, that job is returned instead."""
+    try:
+        with transaction.atomic():
+            job = Job.objects.create(
+                source=source,
+                trigger=trigger,
+                requested_by=user if user is not None and user.is_authenticated else None,
+                log=_line(f"建立任務（{JobTrigger(trigger).label}）"),
+            )
+    except IntegrityError:
+        existing = Job.objects.filter(source=source, status__in=ACTIVE_STATUSES).first()
+        if existing is None:  # it finished between our insert and this read; try once more
+            return start_job(source, user, trigger)
+        return existing, False
+    enqueue(job)
+    return job, True
+
+
+class _Progress:
+    """Beats the heartbeat, records progress and turns a cancel request into `Cancelled`."""
+
+    def __init__(self, job: Job):
+        self.job_id = job.pk
+
+    def __call__(self, percent: int, message: str) -> None:
+        percent = max(0, min(int(percent), 99))
+        Job.objects.filter(pk=self.job_id).update(progress=percent, heartbeat_at=timezone.now())
+        if Job.objects.filter(pk=self.job_id, cancel_requested=True).exists():
+            raise Cancelled()
+
+
+def _claim(job_id: int) -> Job | None:
+    with transaction.atomic():
+        job = Job.objects.select_for_update().select_related("source").filter(pk=job_id).first()
+        if job is None or job.status != JobStatus.PENDING:
+            return None  # finished, cancelled, or already claimed by another worker
+        now = timezone.now()
+        if job.cancel_requested:
+            job.status, job.finished_at = JobStatus.CANCELLED, now
+            job.log += _line("開始前已取消")
+            job.save(update_fields=["status", "finished_at", "log"])
+            return None
+        job.status = JobStatus.RUNNING
+        job.attempts += 1
+        job.started_at = job.started_at or now
+        job.heartbeat_at = now
+        job.progress = 5
+        job.error = ""
+        job.log += _line(f"第 {job.attempts} 次執行開始")
+        job.save(update_fields=["status", "attempts", "started_at", "heartbeat_at", "progress", "error", "log"])
+        return job
+
+
+def _finish(job: Job, status: str, message: str, **fields) -> None:
+    append_log(job.pk, message, status=status, finished_at=timezone.now(), **fields)
+
+
+def run_job(job_id: int) -> None:
+    job = _claim(job_id)
+    if job is None:
+        return
+    source = job.source
+    progress = _Progress(job)
+    try:
+        delay = int(source.config.get("debug_delay_seconds") or 0) if settings.COLLECT_ALLOW_DEBUG_DELAY else 0
+        for i in range(delay):
+            progress(5 + i * 10 // max(delay, 1), "等待（測試用延遲）")
+            time.sleep(1)
+        collector = get_collector(source.kind)(source, Credentials.from_env(source.credential_env), progress)
+        snap = collector.collect()
+        counts = "、".join(f"{k} {v}" for k, v in sorted(snap.counts().items())) or "沒有資料"
+        append_log(job.pk, f"採集完成：{counts}")
+        progress(90, "對帳")
+        stats = Reconciler(source, job).apply(snap)
+        summary = "、".join(f"{k} {v}" for k, v in stats.items())
+        _finish(job, JobStatus.SUCCEEDED, f"對帳完成：{summary}", progress=100, stats=stats)
+    except Cancelled:
+        _finish(job, JobStatus.CANCELLED, "已取消（還沒寫入任何變更）")
+    except Exception as exc:  # every failure is retried up to max_attempts, with its reason kept
+        reason = str(exc) if isinstance(exc, CollectError) else f"{exc.__class__.__name__}: {exc}"
+        if not isinstance(exc, CollectError):
+            log.exception("collect job %s crashed", job.pk)
+        _retry_or_fail(job, reason)
+
+
+def _retry_or_fail(job: Job, reason: str) -> None:
+    job.refresh_from_db(fields=["attempts", "max_attempts", "status"])
+    if job.attempts < job.max_attempts:
+        backoff = settings.COLLECT_RETRY_BACKOFF
+        countdown = backoff[min(job.attempts - 1, len(backoff) - 1)] if backoff else 0
+        with transaction.atomic():
+            append_log(
+                job.pk,
+                f"第 {job.attempts} 次失敗：{reason}；{countdown} 秒後重試",
+                status=JobStatus.PENDING,
+                error=reason,
+            )
+            enqueue(job, countdown=countdown)
+    else:
+        _finish(job, JobStatus.FAILED, f"第 {job.attempts} 次失敗：{reason}；不再重試", error=reason)
+
+
+def request_cancel(job: Job) -> Job:
+    with transaction.atomic():
+        job = Job.objects.select_for_update().get(pk=job.pk)
+        if job.status == JobStatus.PENDING:
+            job.status, job.finished_at = JobStatus.CANCELLED, timezone.now()
+            job.cancel_requested = True
+            job.log += _line("已取消（還在排隊）")
+            job.save(update_fields=["status", "finished_at", "cancel_requested", "log"])
+        elif job.status == JobStatus.RUNNING and not job.cancel_requested:
+            job.cancel_requested = True
+            job.log += _line("收到取消要求，下一個步驟停止")
+            job.save(update_fields=["cancel_requested", "log"])
+    return job
+
+
+def reap_stale(stale_seconds: int | None = None) -> int:
+    """Running jobs whose worker died (no heartbeat): back to the queue, or failed after max attempts."""
+    stale_seconds = stale_seconds or settings.COLLECT_STALE_SECONDS
+    cutoff = timezone.now() - timedelta(seconds=stale_seconds)
+    reaped = 0
+    with transaction.atomic():
+        for job in Job.objects.select_for_update(skip_locked=True).filter(
+            status=JobStatus.RUNNING, heartbeat_at__lt=cutoff
+        ):
+            reason = f"worker 中斷（超過 {stale_seconds} 秒沒有心跳）"
+            if job.attempts < job.max_attempts:
+                append_log(job.pk, f"{reason}，重新排隊", status=JobStatus.PENDING, error=reason)
+                enqueue(job)
+            else:
+                _finish(job, JobStatus.FAILED, f"{reason}；已執行 {job.attempts} 次，不再重試", error=reason)
+            reaped += 1
+    return reaped
+
+
+def schedule_due() -> int:
+    started = 0
+    now = timezone.now()
+    for source in CollectSource.objects.filter(enabled=True, interval_minutes__gt=0):
+        last = source.jobs.order_by("-created_at").values_list("created_at", flat=True).first()
+        if last is None or last <= now - timedelta(minutes=source.interval_minutes):
+            _, created = start_job(source, trigger=JobTrigger.SCHEDULE)
+            started += int(created)
+    return started

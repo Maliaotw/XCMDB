@@ -1,9 +1,179 @@
 openapi: 3.0.3
 info:
   title: XCMDB API
-  version: 2.0.0-phase1
+  version: 2.0.0-phase2
   description: XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
 paths:
+  /api/v1/attribution-rules:
+    get:
+      operationId: attribution_rules_list
+      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - attribution-rules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAttributionRuleList'
+          description: ''
+    post:
+      operationId: attribution_rules_create
+      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      tags:
+      - attribution-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttributionRuleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttributionRuleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttributionRuleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributionRule'
+          description: ''
+  /api/v1/attribution-rules/{id}:
+    get:
+      operationId: attribution_rules_retrieve
+      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 歸屬規則.
+        required: true
+      tags:
+      - attribution-rules
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributionRule'
+          description: ''
+    put:
+      operationId: attribution_rules_update
+      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 歸屬規則.
+        required: true
+      tags:
+      - attribution-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttributionRuleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttributionRuleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttributionRuleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributionRule'
+          description: ''
+    patch:
+      operationId: attribution_rules_partial_update
+      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 歸屬規則.
+        required: true
+      tags:
+      - attribution-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAttributionRuleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAttributionRuleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAttributionRuleRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributionRule'
+          description: ''
+    delete:
+      operationId: attribution_rules_destroy
+      description: 自動歸屬規則（平台級）. 在內建標籤慣例（business/service/env）之前比對。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 歸屬規則.
+        required: true
+      tags:
+      - attribution-rules
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auth/login:
     post:
       operationId: auth_login
@@ -269,6 +439,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/BusinessTree'
           description: ''
+  /api/v1/changes:
+    get:
+      operationId: changes_list
+      description: 變更紀錄時間軸. 每筆照資源「現在」的業務線過濾：看不到的資源，它的變更也看不到。
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: array
+          items:
+            type: string
+            title: 動作
+            enum:
+            - created
+            - gone
+            - restored
+            - updated
+        description: |-
+          * `created` - 新增
+          * `updated` - 更新
+          * `gone` - 消失
+          * `restored` - 重新出現
+        explode: true
+        style: form
+      - in: query
+        name: job
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: 資源名稱
+      - in: query
+        name: resource
+        schema:
+          type: integer
+      - in: query
+        name: resource_kind
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: since
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: source
+        schema:
+          type: integer
+      tags:
+      - changes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChangeRecordList'
+          description: ''
   /api/v1/cloud-accounts:
     get:
       operationId: cloud_accounts_list
@@ -395,6 +650,10 @@ paths:
         name: region
         schema:
           type: integer
+      - in: query
+        name: region__account
+        schema:
+          type: integer
       - name: search
         required: false
         in: query
@@ -416,6 +675,10 @@ paths:
           * `vcenter` - vCenter
           * `aws` - AWS
           * `aliyun` - 阿里雲
+      - in: query
+        name: vpc
+        schema:
+          type: integer
       tags:
       - cloud-databases
       security:
@@ -492,6 +755,10 @@ paths:
         name: region
         schema:
           type: integer
+      - in: query
+        name: region__account
+        schema:
+          type: integer
       - name: search
         required: false
         in: query
@@ -517,6 +784,10 @@ paths:
         name: state
         schema:
           type: string
+      - in: query
+        name: vpc
+        schema:
+          type: integer
       tags:
       - cloud-instances
       security:
@@ -624,6 +895,227 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cluster'
           description: ''
+  /api/v1/collect-sources:
+    get:
+      operationId: collect_sources_list
+      description: 採集來源. 留空業務線＝平台級：只有綁在公司節點的人看得到、跑得動。
+      parameters:
+      - in: query
+        name: enabled
+        schema:
+          type: boolean
+      - in: query
+        name: kind
+        schema:
+          type: string
+          title: 類型
+          enum:
+          - aliyun
+          - aws
+          - redfish
+          - vcenter
+        description: |-
+          * `vcenter` - vCenter
+          * `redfish` - iDRAC（Redfish）
+          * `aws` - AWS
+          * `aliyun` - 阿里雲
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - collect-sources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCollectSourceList'
+          description: ''
+    post:
+      operationId: collect_sources_create
+      description: 採集來源. 留空業務線＝平台級：只有綁在公司節點的人看得到、跑得動。
+      tags:
+      - collect-sources
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectSourceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CollectSourceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CollectSourceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectSource'
+          description: ''
+  /api/v1/collect-sources/{id}:
+    get:
+      operationId: collect_sources_retrieve
+      description: 採集來源. 留空業務線＝平台級：只有綁在公司節點的人看得到、跑得動。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集來源.
+        required: true
+      tags:
+      - collect-sources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectSource'
+          description: ''
+    put:
+      operationId: collect_sources_update
+      description: 採集來源. 留空業務線＝平台級：只有綁在公司節點的人看得到、跑得動。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集來源.
+        required: true
+      tags:
+      - collect-sources
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectSourceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CollectSourceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CollectSourceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectSource'
+          description: ''
+    patch:
+      operationId: collect_sources_partial_update
+      description: 採集來源. 留空業務線＝平台級：只有綁在公司節點的人看得到、跑得動。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集來源.
+        required: true
+      tags:
+      - collect-sources
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCollectSourceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCollectSourceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCollectSourceRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectSource'
+          description: ''
+    delete:
+      operationId: collect_sources_destroy
+      description: 採集來源. 留空業務線＝平台級：只有綁在公司節點的人看得到、跑得動。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集來源.
+        required: true
+      tags:
+      - collect-sources
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/collect-sources/{id}/run:
+    post:
+      operationId: collect_sources_run_create
+      description: 立即採集.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集來源.
+        required: true
+      tags:
+      - collect-sources
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: 已建立任務，排隊中
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: 已經有任務在排隊或執行，回傳那一筆
   /api/v1/dashboard/summary:
     get:
       operationId: dashboard_summary
@@ -1093,6 +1585,126 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/jobs:
+    get:
+      operationId: jobs_list
+      description: 採集任務. 日誌只寫筆數和錯誤，不寫資源名稱；資源層級的細節在 /changes（照資源的業務線過濾）。
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            title: 狀態
+            enum:
+            - cancelled
+            - failed
+            - pending
+            - running
+            - succeeded
+        description: |-
+          * `pending` - 排隊中
+          * `running` - 執行中
+          * `succeeded` - 成功
+          * `failed` - 失敗
+          * `cancelled` - 已取消
+        explode: true
+        style: form
+      - in: query
+        name: trigger
+        schema:
+          type: string
+          title: 觸發方式
+          enum:
+          - manual
+          - schedule
+        description: |-
+          * `manual` - 手動
+          * `schedule` - 排程
+      tags:
+      - jobs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedJobList'
+          description: ''
+  /api/v1/jobs/{id}:
+    get:
+      operationId: jobs_retrieve
+      description: 採集任務. 日誌只寫筆數和錯誤，不寫資源名稱；資源層級的細節在 /changes（照資源的業務線過濾）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集任務.
+        required: true
+      tags:
+      - jobs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetail'
+          description: ''
+  /api/v1/jobs/{id}/cancel:
+    post:
+      operationId: jobs_cancel_create
+      description: 採集任務. 日誌只寫筆數和錯誤，不寫資源名稱；資源層級的細節在 /changes（照資源的業務線過濾）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 採集任務.
+        required: true
+      tags:
+      - jobs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
   /api/v1/me:
     get:
       operationId: me_retrieve
@@ -1434,6 +2046,16 @@ paths:
 
         PATCH 只改共用欄位：業務線節點、負責人、狀態、標籤、備註（＝指派業務線）。
       parameters:
+      - in: query
+        name: collected_by
+        schema:
+          type: integer
+        description: 採集來源
+      - in: query
+        name: gone
+        schema:
+          type: boolean
+        description: 只看已消失（false＝只看還在的）
       - in: query
         name: kind
         schema:
@@ -1943,6 +2565,10 @@ paths:
         schema:
           type: integer
       - in: query
+        name: hypervisor__cluster__vcenter
+        schema:
+          type: integer
+      - in: query
         name: node
         schema:
           type: integer
@@ -2032,6 +2658,83 @@ components:
           readOnly: true
       required:
       - access
+    AttributionRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 優先順序
+          description: 數字小的先比對
+        match:
+          allOf:
+          - $ref: '#/components/schemas/RuleMatchEnum'
+          title: 比對方式
+        match_label:
+          type: string
+          readOnly: true
+        key:
+          type: string
+          title: 標籤鍵
+          description: 比對方式是標籤時才用
+          maxLength: 64
+        value:
+          type: string
+          title: 值
+          maxLength: 128
+        node:
+          type: integer
+          title: 歸到
+        node_label:
+          type: string
+          readOnly: true
+        enabled:
+          type: boolean
+          title: 啟用
+      required:
+      - id
+      - match
+      - match_label
+      - node
+      - node_label
+      - value
+    AttributionRuleRequest:
+      type: object
+      properties:
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 優先順序
+          description: 數字小的先比對
+        match:
+          allOf:
+          - $ref: '#/components/schemas/RuleMatchEnum'
+          title: 比對方式
+        key:
+          type: string
+          title: 標籤鍵
+          description: 比對方式是標籤時才用
+          maxLength: 64
+        value:
+          type: string
+          minLength: 1
+          title: 值
+          maxLength: 128
+        node:
+          type: integer
+          title: 歸到
+        enabled:
+          type: boolean
+          title: 啟用
+      required:
+      - match
+      - node
+      - value
     BusinessNode:
       type: object
       properties:
@@ -2137,6 +2840,77 @@ components:
       required:
       - nodes
       - unassigned_count
+    ChangeActionEnum:
+      enum:
+      - created
+      - updated
+      - gone
+      - restored
+      type: string
+      description: |-
+        * `created` - 新增
+        * `updated` - 更新
+        * `gone` - 消失
+        * `restored` - 重新出現
+    ChangeRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        job:
+          type: integer
+          readOnly: true
+          nullable: true
+        source:
+          type: integer
+          readOnly: true
+          nullable: true
+        source_name:
+          type: string
+          readOnly: true
+        resource:
+          type: integer
+          readOnly: true
+          nullable: true
+        resource_kind:
+          type: string
+          readOnly: true
+          title: 資源類型
+        resource_name:
+          type: string
+          readOnly: true
+          title: 資源名稱
+        action:
+          allOf:
+          - $ref: '#/components/schemas/ChangeActionEnum'
+          readOnly: true
+          title: 動作
+        action_label:
+          type: string
+          readOnly: true
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldChange'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 時間
+      required:
+      - action
+      - action_label
+      - changes
+      - created_at
+      - id
+      - job
+      - resource
+      - resource_kind
+      - resource_name
+      - source
+      - source_name
     CloudAccount:
       type: object
       properties:
@@ -2204,9 +2978,15 @@ components:
         region_code:
           type: string
           readOnly: true
+        account_name:
+          type: string
+          readOnly: true
         vpc:
           type: integer
           nullable: true
+        vpc_name:
+          type: string
+          readOnly: true
         node:
           type: integer
           nullable: true
@@ -2221,15 +3001,24 @@ components:
           title: 負責人
         tags:
           title: 標籤
+        gone_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 消失時間
+          description: 來源端已經沒有這個資源；資料留著保留歷史和歸屬
         updated_at:
           type: string
           format: date-time
           readOnly: true
           title: 更新時間
       required:
+      - account_name
       - db_class
       - db_id
       - engine
+      - gone_at
       - id
       - name
       - node_label
@@ -2237,6 +3026,7 @@ components:
       - region
       - region_code
       - updated_at
+      - vpc_name
     CloudInstance:
       type: object
       properties:
@@ -2278,9 +3068,15 @@ components:
         region_code:
           type: string
           readOnly: true
+        account_name:
+          type: string
+          readOnly: true
         vpc:
           type: integer
           nullable: true
+        vpc_name:
+          type: string
+          readOnly: true
         node:
           type: integer
           nullable: true
@@ -2295,12 +3091,21 @@ components:
           title: 負責人
         tags:
           title: 標籤
+        gone_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 消失時間
+          description: 來源端已經沒有這個資源；資料留著保留歷史和歸屬
         updated_at:
           type: string
           format: date-time
           readOnly: true
           title: 更新時間
       required:
+      - account_name
+      - gone_at
       - id
       - instance_id
       - instance_type
@@ -2310,6 +3115,7 @@ components:
       - region
       - region_code
       - updated_at
+      - vpc_name
     CloudRegion:
       type: object
       properties:
@@ -2324,9 +3130,15 @@ components:
           type: string
           title: 名稱
           maxLength: 64
+        vpcs:
+          type: array
+          items:
+            $ref: '#/components/schemas/VPC'
+          readOnly: true
       required:
       - code
       - id
+      - vpcs
     Cluster:
       type: object
       properties:
@@ -2351,6 +3163,114 @@ components:
       - name
       - vcenter
       - vcenter_name
+    CollectSource:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SourceKindEnum'
+          title: 類型
+        kind_label:
+          type: string
+          readOnly: true
+        endpoint:
+          type: string
+          title: 位址
+          description: vCenter/iDRAC 位址；雲端留空用官方位址，填了就改連模擬器
+          maxLength: 255
+        config:
+          title: 設定
+          description: 例如 regions、verify_tls
+        credential_env:
+          type: string
+          title: 憑證環境變數前綴
+          description: 例如 XCMDB_VCSIM：讀 XCMDB_VCSIM_USERNAME / _PASSWORD 或 _ACCESS_KEY_ID
+            / _ACCESS_KEY_SECRET
+          maxLength: 64
+        node:
+          type: integer
+          nullable: true
+          title: 所屬業務線
+          description: 留空＝平台級（只有綁在公司節點的人看得到）
+        enabled:
+          type: boolean
+          title: 啟用
+        interval_minutes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 排程間隔（分鐘）
+          description: 0＝只手動
+        resource_count:
+          type: integer
+          readOnly: true
+        last_job:
+          allOf:
+          - $ref: '#/components/schemas/JobBrief'
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - kind
+      - kind_label
+      - last_job
+      - name
+      - resource_count
+    CollectSourceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 64
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SourceKindEnum'
+          title: 類型
+        endpoint:
+          type: string
+          title: 位址
+          description: vCenter/iDRAC 位址；雲端留空用官方位址，填了就改連模擬器
+          maxLength: 255
+        config:
+          title: 設定
+          description: 例如 regions、verify_tls
+        credential_env:
+          type: string
+          title: 憑證環境變數前綴
+          description: 例如 XCMDB_VCSIM：讀 XCMDB_VCSIM_USERNAME / _PASSWORD 或 _ACCESS_KEY_ID
+            / _ACCESS_KEY_SECRET
+          maxLength: 64
+        node:
+          type: integer
+          nullable: true
+          title: 所屬業務線
+          description: 留空＝平台級（只有綁在公司節點的人看得到）
+        enabled:
+          type: boolean
+          title: 啟用
+        interval_minutes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 排程間隔（分鐘）
+          description: 0＝只手動
+      required:
+      - kind
+      - name
     CountItem:
       type: object
       properties:
@@ -2627,6 +3547,26 @@ components:
       - device_kind
       - name
       - sn
+    FieldChange:
+      type: object
+      properties:
+        field:
+          type: string
+        label:
+          type: string
+        old:
+          type: string
+          nullable: true
+        new:
+          type: string
+          nullable: true
+        reason:
+          type: string
+      required:
+      - field
+      - label
+      - new
+      - old
     Hypervisor:
       type: object
       properties:
@@ -2743,6 +3683,286 @@ components:
       required:
       - code
       - name
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+          title: 來源
+        source_name:
+          type: string
+          readOnly: true
+        source_kind:
+          type: string
+          readOnly: true
+        trigger:
+          allOf:
+          - $ref: '#/components/schemas/JobTriggerEnum'
+          readOnly: true
+          title: 觸發方式
+        trigger_label:
+          type: string
+          readOnly: true
+        requested_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        requested_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/JobStatusEnum'
+          readOnly: true
+          default: pending
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+          title: 已執行次數
+        max_attempts:
+          type: integer
+          readOnly: true
+          title: 最多執行次數
+        progress:
+          type: integer
+          readOnly: true
+          title: 進度 (%)
+        stats:
+          readOnly: true
+          title: 結果統計
+        error:
+          type: string
+          readOnly: true
+          title: 失敗原因
+        cancel_requested:
+          type: boolean
+          readOnly: true
+          title: 要求取消
+        heartbeat_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後心跳
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 開始時間
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 結束時間
+      required:
+      - attempts
+      - cancel_requested
+      - created_at
+      - error
+      - finished_at
+      - heartbeat_at
+      - id
+      - max_attempts
+      - progress
+      - requested_by
+      - requested_by_name
+      - source
+      - source_kind
+      - source_name
+      - started_at
+      - stats
+      - status
+      - status_label
+      - trigger
+      - trigger_label
+    JobBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/JobStatusEnum'
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        progress:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 進度 (%)
+        stats:
+          title: 結果統計
+        error:
+          type: string
+          title: 失敗原因
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: 結束時間
+      required:
+      - created_at
+      - id
+      - status_label
+    JobDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+          title: 來源
+        source_name:
+          type: string
+          readOnly: true
+        source_kind:
+          type: string
+          readOnly: true
+        trigger:
+          allOf:
+          - $ref: '#/components/schemas/JobTriggerEnum'
+          readOnly: true
+          title: 觸發方式
+        trigger_label:
+          type: string
+          readOnly: true
+        requested_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        requested_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/JobStatusEnum'
+          readOnly: true
+          default: pending
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+          title: 已執行次數
+        max_attempts:
+          type: integer
+          readOnly: true
+          title: 最多執行次數
+        progress:
+          type: integer
+          readOnly: true
+          title: 進度 (%)
+        stats:
+          readOnly: true
+          title: 結果統計
+        error:
+          type: string
+          readOnly: true
+          title: 失敗原因
+        cancel_requested:
+          type: boolean
+          readOnly: true
+          title: 要求取消
+        heartbeat_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後心跳
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 開始時間
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 結束時間
+        log:
+          type: string
+          readOnly: true
+          title: 日誌
+      required:
+      - attempts
+      - cancel_requested
+      - created_at
+      - error
+      - finished_at
+      - heartbeat_at
+      - id
+      - log
+      - max_attempts
+      - progress
+      - requested_by
+      - requested_by_name
+      - source
+      - source_kind
+      - source_name
+      - started_at
+      - stats
+      - status
+      - status_label
+      - trigger
+      - trigger_label
+    JobStatusEnum:
+      enum:
+      - pending
+      - running
+      - succeeded
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - 排隊中
+        * `running` - 執行中
+        * `succeeded` - 成功
+        * `failed` - 失敗
+        * `cancelled` - 已取消
+    JobTriggerEnum:
+      enum:
+      - manual
+      - schedule
+      type: string
+      description: |-
+        * `manual` - 手動
+        * `schedule` - 排程
     LineCount:
       type: object
       properties:
@@ -2844,6 +4064,27 @@ components:
         * `line` - 業務線
         * `service` - 服務
         * `env` - 環境
+    PaginatedAttributionRuleList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttributionRule'
     PaginatedBusinessNodeList:
       type: object
       required:
@@ -2865,6 +4106,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BusinessNode'
+    PaginatedChangeRecordList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangeRecord'
     PaginatedCloudAccountList:
       type: object
       required:
@@ -2949,6 +4211,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Cluster'
+    PaginatedCollectSourceList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectSource'
     PaginatedDeviceList:
       type: object
       required:
@@ -3012,6 +4295,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/IDC'
+    PaginatedJobList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
     PaginatedRackList:
       type: object
       required:
@@ -3117,6 +4421,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VirtualMachine'
+    PatchedAttributionRuleRequest:
+      type: object
+      properties:
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 優先順序
+          description: 數字小的先比對
+        match:
+          allOf:
+          - $ref: '#/components/schemas/RuleMatchEnum'
+          title: 比對方式
+        key:
+          type: string
+          title: 標籤鍵
+          description: 比對方式是標籤時才用
+          maxLength: 64
+        value:
+          type: string
+          minLength: 1
+          title: 值
+          maxLength: 128
+        node:
+          type: integer
+          title: 歸到
+        enabled:
+          type: boolean
+          title: 啟用
     PatchedBusinessNodeRequest:
       type: object
       properties:
@@ -3151,6 +4484,46 @@ components:
           maximum: 32767
           minimum: 0
           title: 排序
+    PatchedCollectSourceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 64
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SourceKindEnum'
+          title: 類型
+        endpoint:
+          type: string
+          title: 位址
+          description: vCenter/iDRAC 位址；雲端留空用官方位址，填了就改連模擬器
+          maxLength: 255
+        config:
+          title: 設定
+          description: 例如 regions、verify_tls
+        credential_env:
+          type: string
+          title: 憑證環境變數前綴
+          description: 例如 XCMDB_VCSIM：讀 XCMDB_VCSIM_USERNAME / _PASSWORD 或 _ACCESS_KEY_ID
+            / _ACCESS_KEY_SECRET
+          maxLength: 64
+        node:
+          type: integer
+          nullable: true
+          title: 所屬業務線
+          description: 留空＝平台級（只有綁在公司節點的人看得到）
+        enabled:
+          type: boolean
+          title: 啟用
+        interval_minutes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 排程間隔（分鐘）
+          description: 0＝只手動
     PatchedDeviceRequest:
       type: object
       properties:
@@ -3535,6 +4908,27 @@ components:
         remark:
           type: string
           title: 備註
+        collected_by:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: 採集來源
+        collected_by_name:
+          type: string
+          readOnly: true
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後採集到
+        gone_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 消失時間
+          description: 來源端已經沒有這個資源；資料留著保留歷史和歸屬
         created_at:
           type: string
           format: date-time
@@ -3546,11 +4940,15 @@ components:
           readOnly: true
           title: 更新時間
       required:
+      - collected_by
+      - collected_by_name
       - created_at
+      - gone_at
       - id
       - ip
       - kind
       - kind_label
+      - last_seen_at
       - managed_state
       - managed_state_label
       - name
@@ -3626,6 +5024,27 @@ components:
         remark:
           type: string
           title: 備註
+        collected_by:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: 採集來源
+        collected_by_name:
+          type: string
+          readOnly: true
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後採集到
+        gone_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 消失時間
+          description: 來源端已經沒有這個資源；資料留著保留歷史和歸屬
         created_at:
           type: string
           format: date-time
@@ -3647,12 +5066,16 @@ components:
           readOnly: true
       required:
       - chain
+      - collected_by
+      - collected_by_name
       - created_at
       - detail
+      - gone_at
       - id
       - ip
       - kind
       - kind_label
+      - last_seen_at
       - managed_state
       - managed_state_label
       - name
@@ -3814,6 +5237,14 @@ components:
       required:
       - node
       - role
+    RuleMatchEnum:
+      enum:
+      - name_prefix
+      - tag
+      type: string
+      description: |-
+        * `name_prefix` - 名稱前綴
+        * `tag` - 標籤等於
     Scope:
       type: object
       properties:
@@ -3828,6 +5259,18 @@ components:
       required:
       - everything
       - node_ids
+    SourceKindEnum:
+      enum:
+      - vcenter
+      - redfish
+      - aws
+      - aliyun
+      type: string
+      description: |-
+        * `vcenter` - vCenter
+        * `redfish` - iDRAC（Redfish）
+        * `aws` - AWS
+        * `aliyun` - 阿里雲
     TreeNode:
       type: object
       properties:
@@ -3920,6 +5363,26 @@ components:
       - host
       - id
       - name
+    VPC:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        vpc_id:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        cidr:
+          type: string
+          maxLength: 43
+      required:
+      - cidr
+      - id
+      - vpc_id
     VirtualMachine:
       type: object
       properties:
@@ -3982,12 +5445,20 @@ components:
           type: integer
           nullable: true
           title: 負責人
+        gone_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 消失時間
+          description: 來源端已經沒有這個資源；資料留著保留歷史和歸屬
         updated_at:
           type: string
           format: date-time
           readOnly: true
           title: 更新時間
       required:
+      - gone_at
       - hypervisor_name
       - id
       - name

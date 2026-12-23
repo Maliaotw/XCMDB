@@ -4,6 +4,11 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.13"
 dependencies = [
+    "alibabacloud-ecs20140526>=7.12",
+    "alibabacloud-rds20140815>=16.4",
+    "alibabacloud-vpc20160428>=7.6",
+    "boto3>=1.45",
+    "celery[redis]>=5.7",
     "django>=6.1,<6.2",
     "django-environ>=0.14.0",
     "django-filter>=26.2",
@@ -13,12 +18,15 @@ dependencies = [
     "drf-spectacular-sidecar>=2026.10.1",
     "gunicorn>=27.0.1",
     "psycopg[binary]>=3.3.10",
+    "pyvmomi>=9.1",
+    "requests>=2.34",
     "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]
 dev = [
     "factory-boy>=3.3.3",
+    "moto[ec2,rds,sts]>=5.2",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",
     "ruff>=0.17.8",
@@ -28,6 +36,7 @@ dev = [
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
 addopts = "-q --reuse-db"
+filterwarnings = ["ignore:datetime.datetime.utcnow:DeprecationWarning:alibabacloud_tea_openapi"]
 
 [tool.ruff]
 line-length = 120

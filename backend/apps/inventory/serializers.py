@@ -25,6 +25,7 @@ class ResourceSerializer(NodeLabelMixin, serializers.ModelSerializer):
     managed_state_label = serializers.CharField(source="get_managed_state_display", read_only=True)
     node_label = serializers.SerializerMethodField()
     owner_detail = UserBriefSerializer(source="owner", read_only=True)
+    collected_by_name = serializers.CharField(source="collected_by.name", read_only=True, default=None)
 
     class Meta:
         model = Resource
@@ -46,6 +47,10 @@ class ResourceSerializer(NodeLabelMixin, serializers.ModelSerializer):
             "owner_detail",
             "tags",
             "remark",
+            "collected_by",
+            "collected_by_name",
+            "last_seen_at",
+            "gone_at",
             "created_at",
             "updated_at",
         ]

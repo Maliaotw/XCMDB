@@ -14,8 +14,10 @@ PERMISSIONS: list[tuple[str, str, str]] = [
     ("business.change", "管理業務線節點", "業務線"),
     ("rbac.view", "檢視角色與授權", "權限"),
     ("rbac.change", "管理角色與授權", "權限"),
+    ("job.view", "檢視採集來源、任務與變更紀錄", "採集"),
+    ("job.run", "觸發與取消採集任務", "採集"),
+    ("collect.change", "管理採集來源與歸屬規則", "採集"),
     # Reserved for later phases; defined now so roles don't change shape later.
-    ("job.run", "觸發採集任務", "任務"),
     ("config.push", "下發配置", "配置"),
     ("audit.view", "檢視稽核紀錄", "稽核"),
 ]
@@ -36,6 +38,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "resource.change",
             "idc.view",
             "business.view",
+            "job.view",
             "job.run",
             "config.push",
         ],
@@ -43,6 +46,6 @@ BUILTIN_ROLES: dict[str, dict] = {
     "viewer": {
         "name": "唯讀稽核",
         "description": "只能看；綁在公司節點就是全公司唯讀稽核。",
-        "permissions": ["resource.view", "idc.view", "business.view", "rbac.view", "audit.view"],
+        "permissions": ["resource.view", "idc.view", "business.view", "rbac.view", "audit.view", "job.view"],
     },
 }

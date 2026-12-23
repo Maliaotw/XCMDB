@@ -14,11 +14,26 @@ class ResourceFilter(django_filters.FilterSet):
     status = django_filters.MultipleChoiceFilter(choices=Status.choices)
     managed_state = django_filters.MultipleChoiceFilter(choices=ManagedState.choices)
     owner = django_filters.NumberFilter()
+    gone = django_filters.BooleanFilter(
+        field_name="gone_at", lookup_expr="isnull", exclude=True, label="只看已消失（false＝只看還在的）"
+    )
+    collected_by = django_filters.NumberFilter(label="採集來源")
     q = django_filters.CharFilter(method="filter_q", label="名稱或 IP")
 
     class Meta:
         model = Resource
-        fields = ["node", "unassigned", "kind", "source", "status", "managed_state", "owner", "q"]
+        fields = [
+            "node",
+            "unassigned",
+            "kind",
+            "source",
+            "status",
+            "managed_state",
+            "owner",
+            "gone",
+            "collected_by",
+            "q",
+        ]
 
     def filter_node(self, queryset, name, value):
         path = BusinessNode.objects.filter(pk=value).values_list("path", flat=True).first()

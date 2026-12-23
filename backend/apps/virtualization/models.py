@@ -23,6 +23,7 @@ class VCenter(models.Model):
 class Cluster(models.Model):
     vcenter = models.ForeignKey(VCenter, on_delete=models.CASCADE, related_name="clusters")
     name = models.CharField("叢集", max_length=64)
+    external_id = models.CharField("來源端 ID", max_length=64, blank=True, editable=False)
 
     class Meta:
         verbose_name = "叢集"
@@ -42,6 +43,7 @@ class Hypervisor(models.Model):
         Device, null=True, blank=True, on_delete=models.SET_NULL, related_name="hypervisor", verbose_name="實體機"
     )
     name = models.CharField("主機名稱", max_length=128, unique=True)
+    external_id = models.CharField("來源端 ID", max_length=64, blank=True, editable=False)
     ip = models.GenericIPAddressField("IP", null=True, blank=True)
     version = models.CharField("ESXi 版本", max_length=32, blank=True)
     cpu_cores = models.PositiveSmallIntegerField("CPU 核心", null=True, blank=True)

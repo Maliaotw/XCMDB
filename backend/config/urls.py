@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 from apps.accounts.views import LoginView, LogoutView, MeView, RefreshView, UserListView
 from apps.assets.views import DeviceViewSet, IDCViewSet, RackViewSet
 from apps.cloud.views import CloudAccountViewSet, CloudDatabaseViewSet, CloudInstanceViewSet
+from apps.collect.views import AttributionRuleViewSet, ChangeRecordViewSet, CollectSourceViewSet, JobViewSet
 from apps.dashboard.views import DashboardSummaryView
 from apps.inventory.views import ResourceViewSet
 from apps.org.views import BusinessNodeViewSet
@@ -28,6 +29,10 @@ router.register("vms", VirtualMachineViewSet, basename="vm")
 router.register("cloud-accounts", CloudAccountViewSet, basename="cloud-account")
 router.register("cloud-instances", CloudInstanceViewSet, basename="cloud-instance")
 router.register("cloud-databases", CloudDatabaseViewSet, basename="cloud-database")
+router.register("collect-sources", CollectSourceViewSet, basename="collect-source")
+router.register("jobs", JobViewSet, basename="job")
+router.register("changes", ChangeRecordViewSet, basename="change")
+router.register("attribution-rules", AttributionRuleViewSet, basename="attribution-rule")
 router.register("permissions", PermissionViewSet, basename="permission")
 router.register("roles", RoleViewSet, basename="role")
 router.register("role-bindings", RoleBindingViewSet, basename="role-binding")

@@ -43,7 +43,7 @@ class HypervisorViewSet(_Platform):
 class VirtualMachineViewSet(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
     queryset = VirtualMachine.objects.select_related("hypervisor")
     serializer_class = VirtualMachineSerializer
-    filterset_fields = ["hypervisor", "hypervisor__cluster", "power_state", "node"]
+    filterset_fields = ["hypervisor", "hypervisor__cluster", "hypervisor__cluster__vcenter", "power_state", "node"]
     search_fields = ["name", "ip", "uuid"]
     ordering_fields = ["name", "cpu", "memory_gb", "updated_at"]
     ordering = ["name"]

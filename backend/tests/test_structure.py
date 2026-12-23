@@ -15,6 +15,9 @@ COVERED_ELSEWHERE = {
     "permissions": "test_scope.py::test_every_endpoint_requires_login",
     "roles": "test_scope.py::test_every_endpoint_requires_login",
     "role-bindings": "test_rbac.py",
+    "collect-sources": "test_collect_scope.py",
+    "jobs": "test_collect_scope.py",
+    "changes": "test_collect_scope.py",
 }
 
 PUBLIC_VIEWS = {"LoginView", "RefreshView", "LogoutView"}

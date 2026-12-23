@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.virtualization",
     "apps.cloud",
     "apps.dashboard",
+    "apps.collect",
 ]
 
 MIDDLEWARE = [
@@ -135,7 +136,7 @@ REFRESH_COOKIE_SAMESITE = "Strict"
 SPECTACULAR_SETTINGS = {
     "TITLE": "XCMDB API",
     "DESCRIPTION": "XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。",
-    "VERSION": "2.0.0-phase1",
+    "VERSION": "2.0.0-phase2",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
@@ -151,6 +152,11 @@ SPECTACULAR_SETTINGS = {
         "ManagedStateEnum": "apps.inventory.models.ManagedState",
         "PowerStateEnum": "apps.virtualization.models.PowerState",
         "ProviderEnum": "apps.cloud.models.Provider",
+        "JobStatusEnum": "apps.collect.models.JobStatus",
+        "JobTriggerEnum": "apps.collect.models.JobTrigger",
+        "SourceKindEnum": "apps.collect.models.SourceKind",
+        "ChangeActionEnum": "apps.collect.models.ChangeAction",
+        "RuleMatchEnum": "apps.collect.models.RuleMatch",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
@@ -164,3 +170,23 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
 }
 DEMO_PASSWORD = env("DEMO_PASSWORD", default="xcmdb-demo")
+
+# --- 採集（phase 2）: Celery + Redis ---------------------------------------------------------------
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+CELERY_TASK_ACKS_LATE = True  # a worker killed mid-task leaves the message for another worker…
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TIMEZONE = TIME_ZONE
+#: …and the reaper catches what the broker can't: a running job whose heartbeat stopped.
+COLLECT_STALE_SECONDS = env.int("COLLECT_STALE_SECONDS", default=120)
+COLLECT_RETRY_BACKOFF = env.list("COLLECT_RETRY_BACKOFF", cast=int, default=[10, 30])
+#: Only for scripts/verify.sh: lets a source sleep (config.debug_delay_seconds) so a worker can be killed mid-run.
+COLLECT_ALLOW_DEBUG_DELAY = env.bool("COLLECT_ALLOW_DEBUG_DELAY", default=False)
+CELERY_BEAT_SCHEDULE = {
+    "reap-stale-jobs": {
+        "task": "apps.collect.tasks.reap_stale_jobs",
+        "schedule": env.float("COLLECT_REAP_INTERVAL", default=30.0),
+    },
+    "schedule-due-sources": {"task": "apps.collect.tasks.schedule_due_sources", "schedule": 60.0},
+}

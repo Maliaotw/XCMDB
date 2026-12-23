@@ -75,6 +75,7 @@ class VirtualMachineSerializer(NodeLabelMixin, serializers.ModelSerializer):
             "node",
             "node_label",
             "owner",
+            "gone_at",
             "updated_at",
         ]
 

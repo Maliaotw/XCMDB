@@ -72,6 +72,21 @@ class Resource(models.Model):
     )
     tags = models.JSONField("標籤", default=dict, blank=True)
     remark = models.TextField("備註", blank=True)
+    # --- 採集（phase 2）: which source last reported this resource, and under what id ---
+    collected_by = models.ForeignKey(
+        "collect.CollectSource",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="resources",
+        verbose_name="採集來源",
+        editable=False,
+    )
+    external_id = models.CharField("來源端 ID", max_length=128, blank=True, editable=False)
+    last_seen_at = models.DateTimeField("最後採集到", null=True, blank=True, editable=False)
+    gone_at = models.DateTimeField(
+        "消失時間", null=True, blank=True, editable=False, help_text="來源端已經沒有這個資源；資料留著保留歷史和歸屬"
+    )
     created_at = models.DateTimeField("建立時間", auto_now_add=True)
     updated_at = models.DateTimeField("更新時間", auto_now=True)
 
@@ -83,6 +98,13 @@ class Resource(models.Model):
         verbose_name_plural = "資源"
         ordering = ["name", "id"]
         indexes = [models.Index(fields=["kind", "name"]), models.Index(fields=["node", "kind"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["collected_by", "external_id"],
+                condition=models.Q(collected_by__isnull=False),
+                name="uniq_external_id_per_source",
+            )
+        ]
 
     def save(self, *args, **kwargs):
         if self.KIND:
