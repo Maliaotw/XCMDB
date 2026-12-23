@@ -314,7 +314,7 @@ def test_aws_collector_never_falls_back_to_ambient_credentials(monkeypatch):
     from apps.collect.collectors.base import ConfigError
     from apps.collect.collectors.cloud import AwsProvider
 
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAFAKEAMBIENTWORKER")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "fake-ambient-worker-key")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "fake")
     src = SimpleNamespace(endpoint="", config={})
     with pytest.raises(ConfigError, match="沒有 AWS 憑證"):
