@@ -24,12 +24,15 @@ launch() {
   compose up -d "${build[@]}" --wait
 }
 
+# Read the whole body first: `curl | grep -q` fails under pipefail when grep stops early (SIGPIPE).
+has() { grep -qF -- "$2" <<<"$1"; }
+
 doctor() {
   echo "→ doctor"
-  curl -fsS "$BASE/api/healthz" | grep -q '"ok"' || { echo "FAIL healthz"; return 1; }
-  curl -fsS "$BASE/" | grep -q '<title>XCMDB</title>' || { echo "FAIL SPA not served"; return 1; }
-  curl -fsS "$BASE/api/schema" | grep -q '2.0.0-phase1' || { echo "FAIL wrong API version"; return 1; }
-  compose logs backend | grep -q '資源合計 592' || { echo "FAIL seed did not run on a fresh database"; return 1; }
+  has "$(curl -fsS "$BASE/api/healthz")" '"ok"' || { echo "FAIL healthz"; return 1; }
+  has "$(curl -fsS "$BASE/")" '<title>XCMDB</title>' || { echo "FAIL SPA not served"; return 1; }
+  has "$(curl -fsS "$BASE/api/schema")" '2.0.0-phase1' || { echo "FAIL wrong API version"; return 1; }
+  has "$(compose logs backend)" '資源合計 592' || { echo "FAIL seed did not run on a fresh database"; return 1; }
   echo "  ok: API healthy, SPA served, schema 2.0.0-phase1, seed 592 resources"
 }
 
@@ -63,7 +66,10 @@ case "${1:-all}" in
   cleanup) cleanup ;;
   all)
     trap cleanup EXIT
-    launch && doctor && drive
+    # Separate statements so `set -e` stops at the first failing step (an && chain would not).
+    launch
+    doctor
+    drive
     echo "✓ verified; evidence in $EVIDENCE"
     ;;
   *) echo "usage: $0 [all|launch|doctor|drive|cleanup]" >&2; exit 2 ;;
