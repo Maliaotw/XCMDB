@@ -11,9 +11,23 @@ def test_ops_can_reassign_within_its_line(world, api):
 
 
 def test_ops_cannot_move_a_resource_out_of_its_line(world, api):
+    """An out-of-scope node looks exactly like a node that doesn't exist (no name, no existence oracle)."""
+    client = api(world.users.ops_pay)
+    hidden = client.patch(f"/api/v1/resources/{world.pay_srv.pk}", {"node": world.member_prod.pk})
+    missing = client.patch(f"/api/v1/resources/{world.pay_srv.pk}", {"node": 999999})
+    assert hidden.status_code == missing.status_code == 400
+    assert "Member" not in str(hidden.json())
+    assert hidden.json()["errors"]["node"][0].replace(str(world.member_prod.pk), "X") == missing.json()["errors"][
+        "node"
+    ][0].replace("999999", "X")
+
+
+def test_visible_node_without_change_permission_is_403(world, api):
+    from .conftest import bind
+
+    bind(world.users.ops_pay, "viewer", world.root)  # can now see Member, still only change Pay
     res = api(world.users.ops_pay).patch(f"/api/v1/resources/{world.pay_srv.pk}", {"node": world.member_prod.pk})
     assert res.status_code == 403
-    assert "Member" not in res.json()["detail"] or "prod" in res.json()["detail"]
 
 
 def test_ops_cannot_unassign_a_resource(world, api):

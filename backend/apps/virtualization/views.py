@@ -15,18 +15,26 @@ class _Platform(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
 
 
 class VCenterViewSet(_Platform):
-    queryset = VCenter.objects.annotate(cluster_count=Count("clusters"))
+    queryset = VCenter.objects.annotate(cluster_count=Count("clusters")).order_by("name")
     serializer_class = VCenterSerializer
 
 
 class ClusterViewSet(_Platform):
-    queryset = Cluster.objects.select_related("vcenter").annotate(hypervisor_count=Count("hypervisors"))
+    queryset = (
+        Cluster.objects.select_related("vcenter")
+        .annotate(hypervisor_count=Count("hypervisors"))
+        .order_by("vcenter__name", "name")
+    )
     serializer_class = ClusterSerializer
     filterset_fields = ["vcenter"]
 
 
 class HypervisorViewSet(_Platform):
-    queryset = Hypervisor.objects.select_related("cluster__vcenter").annotate(vm_count=Count("vms"))
+    queryset = (
+        Hypervisor.objects.select_related("cluster__vcenter", "device__node")
+        .annotate(vm_count=Count("vms"))
+        .order_by("name")
+    )
     serializer_class = HypervisorSerializer
     filterset_fields = ["cluster", "cluster__vcenter"]
     search_fields = ["name", "ip"]

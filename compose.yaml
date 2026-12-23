@@ -7,12 +7,13 @@ x-backend-env: &backend-env
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-dev-only-not-a-secret}
   DATABASE_URL: postgres://xcmdb:xcmdb@db:5432/xcmdb
   DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
-  DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8080
+  DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:${WEB_PORT:-8080}
   REFRESH_COOKIE_SECURE: "false"
   SESSION_COOKIE_SECURE: "false"
   CSRF_COOKIE_SECURE: "false"
   DEMO_PASSWORD: ${DEMO_PASSWORD:-xcmdb-demo}
   SEED_DEMO: ${SEED_DEMO:-true}
+  NUM_PROXIES: "1"   # nginx overwrites X-Forwarded-For with the real client address
 
 services:
   db:
@@ -22,7 +23,7 @@ services:
       POSTGRES_PASSWORD: xcmdb
       POSTGRES_DB: xcmdb
     ports:
-      - "127.0.0.1:5433:5432"   # for running Django on your machine; 5433 avoids a local Postgres
+      - "127.0.0.1:${DB_PORT:-5433}:5432"   # for running Django on your machine; 5433 avoids a local Postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -52,7 +53,7 @@ services:
         VITE_DEMO_PASSWORD: ${DEMO_PASSWORD:-xcmdb-demo}
     image: xcmdb-web:dev
     ports:
-      - "8080:80"
+      - "${WEB_PORT:-8080}:80"
     depends_on:
       backend:
         condition: service_healthy

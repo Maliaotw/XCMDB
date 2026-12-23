@@ -25,7 +25,17 @@ class ClusterSerializer(serializers.ModelSerializer):
 
 class HypervisorSerializer(serializers.ModelSerializer):
     cluster_name = serializers.CharField(source="cluster.__str__", read_only=True)
-    vm_count = serializers.IntegerField(read_only=True)
+    vm_count = serializers.IntegerField(read_only=True, help_text="這台 ESXi 上所有 VM 的數量（平台層級統計）")
+    device = serializers.SerializerMethodField(help_text="對應的實體機；不在你的範圍時是 null")
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_device(self, obj):
+        from apps.rbac.services import has_on_node
+
+        request = self.context.get("request")
+        if obj.device is None or request is None:
+            return None
+        return obj.device_id if has_on_node(request.user, "resource.view", obj.device.node) else None
 
     class Meta:
         model = Hypervisor

@@ -62,7 +62,8 @@ class Command(BaseCommand):
         parser.add_argument("--seed", type=int, default=20261223)
 
     def handle(self, *args, **opts):
-        if Resource.objects.exists() and not opts["reset"]:
+        has_data = Resource.objects.exists() or BusinessNode.objects.exists() or IDC.objects.exists()
+        if has_data and not opts["reset"]:
             self.stdout.write("已經有資料，略過（要重建請加 --reset）")
             return
         self.rng = random.Random(opts["seed"])

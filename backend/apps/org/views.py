@@ -65,6 +65,7 @@ class BusinessNodeViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
     queryset = BusinessNode.objects.select_related("owner")
     serializer_class = BusinessNodeSerializer
     scope_field = ""
+    node_fields = ("parent",)
     view_permission = "business.view"
     change_permission = "business.change"
     filterset_fields = ["kind", "parent"]

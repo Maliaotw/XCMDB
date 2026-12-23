@@ -44,7 +44,7 @@ class RoleBinding(models.Model):
     )
     group = models.ForeignKey(Group, null=True, blank=True, on_delete=models.CASCADE, related_name="role_bindings")
     role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="bindings")
-    node = models.ForeignKey(BusinessNode, on_delete=models.CASCADE, related_name="role_bindings")
+    node = models.ForeignKey(BusinessNode, on_delete=models.PROTECT, related_name="role_bindings")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

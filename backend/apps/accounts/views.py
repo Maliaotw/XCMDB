@@ -1,9 +1,11 @@
+import ipaddress
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 
 from . import auth
@@ -21,10 +23,13 @@ def _unauthorized(detail: str, code: str = "401") -> Response:
 
 
 def _client_ip(request) -> str | None:
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    # Same rule as throttling: trust X-Forwarded-For only for NUM_PROXIES hops.
+    ident = BaseThrottle().get_ident(request)
+    try:
+        ipaddress.ip_address(ident)
+    except ValueError:
+        return None
+    return ident
 
 
 class LoginView(APIView):
@@ -107,9 +112,19 @@ class MeView(generics.RetrieveAPIView):
         return self.request.user
 
 
+class HasAnyResourceScope(permissions.BasePermission):
+    message = "沒有權限"
+
+    def has_permission(self, request, view):
+        from apps.rbac.services import has_any
+
+        return has_any(request.user, "resource.view")
+
+
 class UserListView(generics.ListAPIView):
     """Active users, for picking a resource owner. Only exposes id / username / name."""
 
+    permission_classes = [permissions.IsAuthenticated, HasAnyResourceScope]
     serializer_class = UserBriefSerializer
     queryset = User.objects.filter(is_active=True)
     search_fields = ["username", "display_name"]

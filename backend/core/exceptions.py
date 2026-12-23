@@ -15,6 +15,8 @@ TITLES = {
     403: "沒有權限",
     404: "找不到資源",
     405: "不支援的方法",
+    406: "無法提供這種格式",
+    415: "不支援的內容格式",
     409: "資料衝突",
     429: "請求太頻繁",
 }
@@ -27,7 +29,26 @@ FRIENDLY = {
     "not_found": "找不到資源",
     "method_not_allowed": "不支援這個操作",
     "throttled": "請求太頻繁，請稍後再試",
+    "parse_error": "請求內容不是合法的 JSON",
+    "unsupported_media_type": "不支援這種內容格式，請用 application/json",
+    "not_acceptable": "無法提供要求的回應格式",
 }
+
+
+def api_not_found(request, *args, **kwargs):
+    """Unknown /api/... paths answer in the API's own error format, not Django's HTML page."""
+    from django.http import JsonResponse
+
+    return JsonResponse(
+        {
+            "type": "https://xcmdb.dev/problems/not_found",
+            "title": TITLES[404],
+            "status": 404,
+            "detail": "找不到這個 API",
+        },
+        status=404,
+        content_type="application/problem+json",
+    )
 
 
 class Conflict(exceptions.APIException):

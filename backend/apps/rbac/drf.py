@@ -64,6 +64,27 @@ class ScopedViewSetMixin:
                 return None
         return target
 
+    #: serializer fields that point at a BusinessNode; defaults to the scope field
+    node_fields: tuple[str, ...] | None = None
+
+    def get_serializer(self, *args, **kwargs):
+        """Limit node fields to nodes the caller can see, so an out-of-scope id gets the same
+        400 "object does not exist" as an id that really doesn't exist (no existence oracle)."""
+        from apps.org.models import BusinessNode
+
+        serializer = super().get_serializer(*args, **kwargs)
+        names = self.node_fields
+        if names is None:
+            names = (self.scope_field,) if self.scope_field and "__" not in self.scope_field else ()
+        fields = getattr(serializer, "fields", None)
+        if fields and names:
+            visible = BusinessNode.objects.filter(services.scope_for(self.request.user, "business.view").q(""))
+            for name in names:
+                field = fields.get(name)
+                if field is not None and getattr(field, "queryset", None) is not None:
+                    field.queryset = visible
+        return serializer
+
     def get_queryset(self):
         qs = super().get_queryset()
         if self.scope_field is None:

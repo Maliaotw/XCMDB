@@ -103,6 +103,17 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.exceptions.problem_exception_handler",
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    # How many reverse proxies sit in front of Django. 0 = ignore X-Forwarded-For (direct hits);
+    # compose sets 1 for nginx. Used by throttling and the login log.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
+}
+
+# Throttle counters must be shared by every gunicorn worker.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "xcmdb_cache",
+    }
 }
 
 SIMPLE_JWT = {

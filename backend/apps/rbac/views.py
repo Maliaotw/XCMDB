@@ -47,6 +47,7 @@ class RoleBindingViewSet(
     serializer_class = RoleBindingSerializer
     view_permission = "rbac.view"
     change_permission = "rbac.change"
+    node_fields = ("node",)
     filterset_fields = ["user", "group", "role", "node"]
 
     def perform_create(self, serializer):

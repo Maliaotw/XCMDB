@@ -27,7 +27,20 @@ def test_overlapping_u_is_rejected_with_a_friendly_message(world, api):
     # pay-srv occupies U1–U2
     res = post_device(api(world.users.admin), world, "clash", 2)
     assert res.status_code == 400
-    assert "pay-srv" in res.json()["errors"]["u_start"][0]
+    assert res.json()["errors"]["u_start"] == ["U2–U2 和已上架的設備重疊"]
+
+
+def test_u_clash_message_never_names_a_device_outside_scope(world, api):
+    # member-srv at U5 is masked for ops_pay; probing U5 must not reveal its name
+    res = post_device(api(world.users.ops_pay), world, "probe", 5)
+    assert res.status_code == 400
+    assert "member-srv" not in str(res.json())
+
+
+def test_zero_height_is_a_validation_error_not_a_conflict(world, api):
+    res = post_device(api(world.users.admin), world, "flat", 30, h=0)
+    assert res.status_code == 400
+    assert "u_height" in res.json()["errors"]
 
 
 def test_adjacent_u_is_fine(world, api):

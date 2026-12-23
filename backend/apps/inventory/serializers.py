@@ -55,6 +55,11 @@ class ResourceSerializer(NodeLabelMixin, serializers.ModelSerializer):
     def get_node_label(self, obj):
         return super().get_node_label(obj)
 
+    def validate_tags(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("標籤要是 key: value 物件")
+        return value
+
 
 class ResourceLinkSerializer(serializers.Serializer):
     """A hop in the 機房鏈 / 雲端鏈, e.g. 機房 → 機櫃 → 實體機 → ESXi → VM."""

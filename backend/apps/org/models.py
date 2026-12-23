@@ -91,7 +91,17 @@ class BusinessNode(models.Model):
             if self.pk is not None:
                 old_path = type(self).objects.filter(pk=self.pk).values_list("path", flat=True).first()
             super().save(*args, **kwargs)
-            parent_path = self.parent.path if self.parent_id else "/"
+            parent_path = "/"
+            if self.parent_id:
+                # Re-read under a row lock: a concurrent move of the parent may have changed its path
+                # after our copy of it was loaded.
+                parent_path = (
+                    type(self)
+                    .objects.select_for_update()
+                    .filter(pk=self.parent_id)
+                    .values_list("path", flat=True)
+                    .get()
+                )
             new_path = f"{parent_path}{self.pk}/"
             if new_path != self.path or old_path is None:
                 self.path = new_path

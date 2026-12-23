@@ -16,9 +16,11 @@ export const client = axios.create({
 let accessToken: string | null = null
 let refreshing: Promise<string | null> | null = null
 let onSessionExpired: (() => void) | null = null
+let expiredNotified = false
 
 export function setAccessToken(token: string | null) {
   accessToken = token
+  if (token) expiredNotified = false
 }
 
 export function getAccessToken() {
@@ -48,19 +50,28 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshing
 }
 
+type TrackedConfig = AxiosRequestConfig & { _retried?: boolean; _sentToken?: string | null }
+
 client.interceptors.request.use((config) => {
+  ;(config as TrackedConfig)._sentToken = accessToken
   if (accessToken) config.headers.set('Authorization', `Bearer ${accessToken}`)
   return config
 })
 
 client.interceptors.response.use(undefined, async (error: AxiosError) => {
-  const original = error.config as (AxiosRequestConfig & { _retried?: boolean }) | undefined
+  const original = error.config as TrackedConfig | undefined
   const isAuthCall = original?.url?.includes('/api/v1/auth/')
   if (error.response?.status === 401 && original && !original._retried && !isAuthCall) {
     original._retried = true
-    const token = await refreshAccessToken()
+    // A slow request may fail with the old token after another request already refreshed it:
+    // retry with the new token instead of refreshing again.
+    const token =
+      accessToken && accessToken !== original._sentToken ? accessToken : await refreshAccessToken()
     if (token) return client(original)
-    onSessionExpired?.()
+    if (!expiredNotified) {
+      expiredNotified = true
+      onSessionExpired?.()
+    }
   }
   return Promise.reject(error)
 })

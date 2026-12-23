@@ -10,8 +10,11 @@ export interface Hypervisor {
   readonly id: number;
   cluster: number;
   readonly cluster_name: string;
-  /** @nullable */
-  device?: number | null;
+  /**
+     * 對應的實體機；不在你的範圍時是 null
+     * @nullable
+     */
+  readonly device: number | null;
   /** @maxLength 128 */
   name: string;
   /** @nullable */
@@ -30,5 +33,6 @@ export interface Hypervisor {
      * @nullable
      */
   memory_gb?: number | null;
+  /** 這台 ESXi 上所有 VM 的數量（平台層級統計） */
   readonly vm_count: number;
 }

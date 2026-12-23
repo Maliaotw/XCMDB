@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.http import JsonResponse
-from django.urls import include, path
+from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
@@ -12,6 +12,7 @@ from apps.inventory.views import ResourceViewSet
 from apps.org.views import BusinessNodeViewSet
 from apps.rbac.views import MyPermissionsView, PermissionViewSet, RoleBindingViewSet, RoleViewSet
 from apps.virtualization.views import ClusterViewSet, HypervisorViewSet, VCenterViewSet, VirtualMachineViewSet
+from core.exceptions import api_not_found
 
 router = DefaultRouter(trailing_slash=False)
 router.include_root_view = False
@@ -53,4 +54,5 @@ urlpatterns = [
     path("api/docs", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
     path("api/healthz", healthz),
     path("admin/", admin.site.urls),
+    re_path(r"^api/", api_not_found),
 ]

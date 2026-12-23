@@ -12,10 +12,12 @@ def _typed(resource):
 
 
 def _hop(type_, obj, resource=None, user=None):
-    rid = None
-    if resource is not None and user is not None and services.has_on_node(user, "resource.view", resource.node):
-        rid = resource.pk
-    return {"type": type_, "id": obj.pk if obj is not None else None, "name": str(obj), "resource_id": rid}
+    """A platform object (機房、機櫃、vCenter…) is always named; a resource only if it's in scope."""
+    if resource is None:
+        return {"type": type_, "id": obj.pk, "name": str(obj), "resource_id": None}
+    if user is not None and services.has_on_node(user, "resource.view", resource.node):
+        return {"type": type_, "id": obj.pk, "name": str(obj), "resource_id": resource.pk}
+    return {"type": type_, "id": None, "name": "（不在你的範圍）", "resource_id": None}
 
 
 def chain_of(resource, user) -> list[dict]:

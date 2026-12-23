@@ -3,6 +3,7 @@
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import IntegerRangeField, RangeOperators
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Func, Q
 
@@ -71,7 +72,7 @@ class Device(Resource):
         Rack, null=True, blank=True, on_delete=models.PROTECT, related_name="devices", verbose_name="機櫃"
     )
     u_start = models.PositiveSmallIntegerField("起始 U", null=True, blank=True, help_text="由下往上，從 1 開始")
-    u_height = models.PositiveSmallIntegerField("高度 (U)", default=1)
+    u_height = models.PositiveSmallIntegerField("高度 (U)", default=1, validators=[MinValueValidator(1)])
 
     class Meta:
         verbose_name = "實體設備"
@@ -105,6 +106,8 @@ class Device(Resource):
 
     def clean(self):
         super().clean()
+        if self.u_height is not None and self.u_height < 1:
+            raise ValidationError({"u_height": "高度至少 1U"})
         if self.rack_id is None:
             return
         if self.u_start is None:
@@ -119,4 +122,5 @@ class Device(Resource):
             .first()
         )
         if clash is not None:
-            raise ValidationError({"u_start": f"U{clash.u_start}–U{clash.u_end} 已被「{clash.name}」使用"})
+            # No device name: the clashing device may be outside the caller's scope.
+            raise ValidationError({"u_start": f"U{self.u_start}–U{self.u_end} 和已上架的設備重疊"})

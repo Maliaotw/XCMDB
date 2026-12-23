@@ -67,7 +67,7 @@ export interface DeviceRequest {
      */
   u_start?: number | null;
   /**
-     * @minimum 0
+     * @minimum 1
      * @maximum 32767
      */
   u_height?: number;

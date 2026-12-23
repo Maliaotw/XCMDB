@@ -2476,7 +2476,7 @@ components:
         u_height:
           type: integer
           maximum: 32767
-          minimum: 0
+          minimum: 1
           title: 高度 (U)
         u_end:
           type: integer
@@ -2608,7 +2608,7 @@ components:
         u_height:
           type: integer
           maximum: 32767
-          minimum: 0
+          minimum: 1
           title: 高度 (U)
         node:
           type: integer
@@ -2641,7 +2641,8 @@ components:
         device:
           type: integer
           nullable: true
-          title: 實體機
+          readOnly: true
+          description: 對應的實體機；不在你的範圍時是 null
         name:
           type: string
           title: 主機名稱
@@ -2668,9 +2669,11 @@ components:
         vm_count:
           type: integer
           readOnly: true
+          description: 這台 ESXi 上所有 VM 的數量（平台層級統計）
       required:
       - cluster
       - cluster_name
+      - device
       - id
       - name
       - vm_count
@@ -3227,7 +3230,7 @@ components:
         u_height:
           type: integer
           maximum: 32767
-          minimum: 0
+          minimum: 1
           title: 高度 (U)
         node:
           type: integer
