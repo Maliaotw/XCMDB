@@ -22,6 +22,10 @@ COVERED_ELSEWHERE = {
     "audit-logs": "test_audit.py",
     "approvals": "test_vm_requests.py",
     "vm-requests": "test_vm_requests.py",
+    "config-templates": "test_config.py",
+    "config-vars": "test_config.py",
+    "config-hosts": "test_config.py",
+    "config-runs": "test_config.py",
 }
 
 PUBLIC_VIEWS = {"LoginView", "RefreshView", "LogoutView"}

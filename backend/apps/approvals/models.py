@@ -13,6 +13,7 @@ from apps.org.models import BusinessNode
 
 class ApprovalKind(models.TextChoices):
     VM_PROVISION = "vm.provision", "VM 申請"
+    CONFIG_PUSH = "config.push", "正式環境配置下發"
 
 
 class ApprovalStatus(models.TextChoices):

@@ -30,7 +30,7 @@ class ApprovalRequestViewSet(
     同一張申請只能被決定一次：第二個人會拿到 409。
     """
 
-    queryset = ApprovalRequest.objects.select_related("node", "requester", "decided_by", "vm_request")
+    queryset = ApprovalRequest.objects.select_related("node", "requester", "decided_by", "vm_request", "config_run")
     serializer_class = ApprovalRequestSerializer
     view_permission = "request.view"
     change_permission = "approval.decide"

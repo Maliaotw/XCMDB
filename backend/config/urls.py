@@ -18,6 +18,7 @@ from apps.assets.views import DeviceViewSet, IDCViewSet, RackViewSet
 from apps.audit.views import AuditLogViewSet, TimelineView
 from apps.cloud.views import CloudAccountViewSet, CloudDatabaseViewSet, CloudInstanceViewSet
 from apps.collect.views import AttributionRuleViewSet, ChangeRecordViewSet, CollectSourceViewSet, JobViewSet
+from apps.configmgmt.views import ConfigRunViewSet, ConfigTemplateViewSet, HostAccessViewSet, TemplateVarsViewSet
 from apps.dashboard.views import DashboardSummaryView
 from apps.inventory.views import ResourceViewSet
 from apps.org.views import BusinessNodeViewSet
@@ -56,6 +57,10 @@ router.register("role-bindings", RoleBindingViewSet, basename="role-binding")
 router.register("audit-logs", AuditLogViewSet, basename="audit-log")
 router.register("approvals", ApprovalRequestViewSet, basename="approval")
 router.register("vm-requests", VMRequestViewSet, basename="vm-request")
+router.register("config-templates", ConfigTemplateViewSet, basename="config-template")
+router.register("config-vars", TemplateVarsViewSet, basename="config-var")
+router.register("config-hosts", HostAccessViewSet, basename="config-host")
+router.register("config-runs", ConfigRunViewSet, basename="config-run")
 
 api_v1 = [
     path("auth/login", LoginView.as_view(), name="auth-login"),

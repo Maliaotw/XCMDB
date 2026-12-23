@@ -82,13 +82,16 @@ class Command(BaseCommand):
             self._cloud()
             self._collect()
             self._requests()
+            self._config()
         self._report()
 
     # ------------------------------------------------------------------ helpers
     def _wipe(self):
         from apps.approvals.models import ApprovalRequest
+        from apps.configmgmt.seed import wipe as wipe_config
         from apps.provision.models import VMRequest
 
+        wipe_config()
         VMRequest.objects.all().delete()
         ApprovalRequest.objects.all().delete()
         AttributionRule.objects.all().delete()
@@ -487,6 +490,12 @@ class Command(BaseCommand):
                     log="（示範資料）已核准並模擬佈建完成\n",
                 )
 
+    def _config(self):
+        """配置管理：5 台假主機、3 個內建模板（nginx 有兩版可以示範回滾）、變數覆蓋."""
+        from apps.configmgmt.seed import seed
+
+        self.config_counts = seed(self.env_nodes, owner=self.demo_users["ops"], admin=self.demo_users["admin"])
+
     def _report(self):
         total = Resource.objects.count()
         unassigned = Resource.objects.filter(node=None).count()
@@ -496,7 +505,9 @@ class Command(BaseCommand):
                 f"實體設備 {Device.objects.count()}、ESXi {Hypervisor.objects.count()}、VM {VirtualMachine.objects.count()}、"
                 f"雲主機 {CloudInstance.objects.count()}、雲資料庫 {CloudDatabase.objects.count()}；"
                 f"資源合計 {total}，未歸屬 {unassigned}（{unassigned * 100 // max(total, 1)}%）；"
-                f"採集來源 {CollectSource.objects.count()}"
+                f"採集來源 {CollectSource.objects.count()}；"
+                f"配置模板 {getattr(self, 'config_counts', {}).get('templates', 0)}、"
+                f"可下發主機 {getattr(self, 'config_counts', {}).get('hosts', 0)}"
             )
         )
         self.stdout.write("示範帳號：" + "、".join(f"{u}（{d}）" for u, _, _, _, d in DEMO_USERS))

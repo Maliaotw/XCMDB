@@ -21,8 +21,9 @@ PERMISSIONS: list[tuple[str, str, str]] = [
     ("request.view", "檢視申請單與審批", "申請"),
     ("vm.request", "送出 VM 申請", "申請"),
     ("approval.decide", "核准或駁回申請", "申請"),
-    # Reserved for phase 4; defined now so roles don't change shape later.
-    ("config.push", "下發配置", "配置"),
+    ("config.view", "檢視配置模板、可下發主機與下發紀錄", "配置"),
+    ("config.edit", "管理配置模板、變數覆蓋與可下發主機", "配置"),
+    ("config.push", "下發配置（dry-run 與正式）", "配置"),
 ]
 
 CODES = {code for code, _, _ in PERMISSIONS}
@@ -45,6 +46,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "job.run",
             "request.view",
             "vm.request",
+            "config.view",
+            "config.edit",
             "config.push",
         ],
     },
@@ -59,6 +62,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "audit.view",
             "job.view",
             "request.view",
+            "config.view",
         ],
     },
 }

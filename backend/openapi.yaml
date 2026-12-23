@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: XCMDB API
-  version: 2.0.0-phase3
+  version: 2.0.0-phase4
   description: XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
 paths:
   /api/v1/approvals:
@@ -19,8 +19,11 @@ paths:
           type: string
           title: 類型
           enum:
+          - config.push
           - vm.provision
-        description: '* `vm.provision` - VM 申請'
+        description: |-
+          * `vm.provision` - VM 申請
+          * `config.push` - 正式環境配置下發
       - name: ordering
         required: false
         in: query
@@ -366,6 +369,8 @@ paths:
             enum:
             - approve
             - cancel
+            - config_done
+            - config_run
             - create
             - delete
             - login
@@ -397,6 +402,8 @@ paths:
           * `provision_failed` - 佈建失敗
           * `token_create` - 建立 API Token
           * `token_revoke` - 撤銷 API Token
+          * `config_run` - 建立配置下發
+          * `config_done` - 配置下發結束
         explode: true
         style: form
       - in: query
@@ -1446,6 +1453,838 @@ paths:
               schema:
                 $ref: '#/components/schemas/Job'
           description: 已經有任務在排隊或執行，回傳那一筆
+  /api/v1/config-hosts:
+    get:
+      operationId: config_hosts_list
+      description: 可下發主機：哪些主機能被配置下發，用什麼帳號和埠連 SSH。金鑰在 worker 上，不進資料庫。
+      parameters:
+      - in: query
+        name: enabled
+        schema:
+          type: boolean
+      - in: query
+        name: node
+        schema:
+          type: number
+        description: 這個節點底下
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - config-hosts
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHostAccessList'
+          description: ''
+    post:
+      operationId: config_hosts_create
+      description: 可下發主機：哪些主機能被配置下發，用什麼帳號和埠連 SSH。金鑰在 worker 上，不進資料庫。
+      tags:
+      - config-hosts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostAccessRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HostAccessRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HostAccessRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostAccess'
+          description: ''
+  /api/v1/config-hosts/{id}:
+    get:
+      operationId: config_hosts_retrieve
+      description: 可下發主機：哪些主機能被配置下發，用什麼帳號和埠連 SSH。金鑰在 worker 上，不進資料庫。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 可下發主機.
+        required: true
+      tags:
+      - config-hosts
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostAccess'
+          description: ''
+    put:
+      operationId: config_hosts_update
+      description: 可下發主機：哪些主機能被配置下發，用什麼帳號和埠連 SSH。金鑰在 worker 上，不進資料庫。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 可下發主機.
+        required: true
+      tags:
+      - config-hosts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostAccessRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HostAccessRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HostAccessRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostAccess'
+          description: ''
+    patch:
+      operationId: config_hosts_partial_update
+      description: 可下發主機：哪些主機能被配置下發，用什麼帳號和埠連 SSH。金鑰在 worker 上，不進資料庫。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 可下發主機.
+        required: true
+      tags:
+      - config-hosts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedHostAccessRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedHostAccessRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedHostAccessRequest'
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostAccess'
+          description: ''
+    delete:
+      operationId: config_hosts_destroy
+      description: 可下發主機：哪些主機能被配置下發，用什麼帳號和埠連 SSH。金鑰在 worker 上，不進資料庫。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 可下發主機.
+        required: true
+      tags:
+      - config-hosts
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/config-runs:
+    get:
+      operationId: config_runs_list
+      description: |-
+        下發任務：選模板版本和目標業務線 → dry-run 看每台的差異 → 正式下發（目標含 prod 要審批）→ 逐台結果。
+        重跑：只跑失敗的主機，或換成舊版本（＝回滾）。看要 `config.view`；建立、重跑、取消要目標節點的 `config.push`。
+      parameters:
+      - in: query
+        name: mode
+        schema:
+          type: string
+          title: 方式
+          enum:
+          - apply
+          - check
+        description: |-
+          * `check` - dry-run（只看差異）
+          * `apply` - 正式下發
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            title: 狀態
+            enum:
+            - awaiting_approval
+            - cancelled
+            - failed
+            - partial
+            - queued
+            - rejected
+            - running
+            - succeeded
+        description: |-
+          * `awaiting_approval` - 待核准
+          * `rejected` - 已駁回
+          * `queued` - 排隊中
+          * `running` - 執行中
+          * `succeeded` - 成功
+          * `partial` - 部分失敗
+          * `failed` - 失敗
+          * `cancelled` - 已取消
+        explode: true
+        style: form
+      - in: query
+        name: template
+        schema:
+          type: integer
+      tags:
+      - config-runs
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConfigRunList'
+          description: ''
+    post:
+      operationId: config_runs_create
+      description: 建立下發任務. dry-run 立刻排隊；正式下發的目標含 prod 環境就先送審批。
+      tags:
+      - config-runs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigRunDetail'
+          description: ''
+  /api/v1/config-runs/{id}:
+    get:
+      operationId: config_runs_retrieve
+      description: |-
+        下發任務：選模板版本和目標業務線 → dry-run 看每台的差異 → 正式下發（目標含 prod 要審批）→ 逐台結果。
+        重跑：只跑失敗的主機，或換成舊版本（＝回滾）。看要 `config.view`；建立、重跑、取消要目標節點的 `config.push`。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 下發任務.
+        required: true
+      tags:
+      - config-runs
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigRunDetail'
+          description: ''
+  /api/v1/config-runs/{id}/cancel:
+    post:
+      operationId: config_runs_cancel_create
+      description: 取消待核准或排隊中的任務（執行中的不能取消）.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 下發任務.
+        required: true
+      tags:
+      - config-runs
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigRunDetail'
+          description: ''
+  /api/v1/config-runs/{id}/promote:
+    post:
+      operationId: config_runs_promote_create
+      description: dry-run 看過沒問題 → 用同一個版本、同一批主機正式下發.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 下發任務.
+        required: true
+      tags:
+      - config-runs
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigRunDetail'
+          description: ''
+  /api/v1/config-runs/{id}/rerun:
+    post:
+      operationId: config_runs_rerun_create
+      description: 重跑：預設只重跑失敗或連不上的主機；帶 version 就換成那個版本（舊版＝回滾）.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 下發任務.
+        required: true
+      tags:
+      - config-runs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RerunRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RerunRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RerunRequest'
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigRunDetail'
+          description: ''
+  /api/v1/config-runs/preview:
+    post:
+      operationId: config_runs_preview_create
+      description: 先看會下發到哪幾台、要不要審批（不建立任何東西）.
+      tags:
+      - config-runs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RunCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunPreview'
+          description: ''
+  /api/v1/config-templates:
+    get:
+      operationId: config_templates_list
+      description: |-
+        配置模板. 平台共用模板（沒有業務線）每個有 `config.view` 的人都看得到、都能拿來下發到自己的範圍，
+        只有綁在公司節點的 `config.edit` 能改；業務線模板只有那條線看得到。改內容＝出一個新版本，舊版本永遠留著。
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          title: 類型
+          enum:
+          - file
+          - users
+        description: |-
+          * `file` - 設定檔（Jinja2）
+          * `users` - 系統使用者
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - config-templates
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConfigTemplateList'
+          description: ''
+    post:
+      operationId: config_templates_create
+      description: |-
+        配置模板. 平台共用模板（沒有業務線）每個有 `config.view` 的人都看得到、都能拿來下發到自己的範圍，
+        只有綁在公司節點的 `config.edit` 能改；業務線模板只有那條線看得到。改內容＝出一個新版本，舊版本永遠留著。
+      tags:
+      - config-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigTemplateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfigTemplateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfigTemplateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigTemplate'
+          description: ''
+  /api/v1/config-templates/{id}:
+    get:
+      operationId: config_templates_retrieve
+      description: |-
+        配置模板. 平台共用模板（沒有業務線）每個有 `config.view` 的人都看得到、都能拿來下發到自己的範圍，
+        只有綁在公司節點的 `config.edit` 能改；業務線模板只有那條線看得到。改內容＝出一個新版本，舊版本永遠留著。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 配置模板.
+        required: true
+      tags:
+      - config-templates
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigTemplate'
+          description: ''
+    patch:
+      operationId: config_templates_partial_update
+      description: |-
+        配置模板. 平台共用模板（沒有業務線）每個有 `config.view` 的人都看得到、都能拿來下發到自己的範圍，
+        只有綁在公司節點的 `config.edit` 能改；業務線模板只有那條線看得到。改內容＝出一個新版本，舊版本永遠留著。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 配置模板.
+        required: true
+      tags:
+      - config-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigTemplateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigTemplateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigTemplateRequest'
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigTemplate'
+          description: ''
+  /api/v1/config-templates/{id}/versions:
+    get:
+      operationId: config_templates_versions_list
+      description: GET：所有版本（新的在前）。POST：出一個新版本（要該業務線的 `config.edit`）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 配置模板.
+        required: true
+      - in: query
+        name: kind
+        schema:
+          type: string
+          title: 類型
+          enum:
+          - file
+          - users
+        description: |-
+          * `file` - 設定檔（Jinja2）
+          * `users` - 系統使用者
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - config-templates
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTemplateVersionList'
+          description: ''
+    post:
+      operationId: config_templates_versions_create
+      description: GET：所有版本（新的在前）。POST：出一個新版本（要該業務線的 `config.edit`）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 配置模板.
+        required: true
+      tags:
+      - config-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateVersionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TemplateVersionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TemplateVersionRequest'
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateVersion'
+          description: ''
+  /api/v1/config-vars:
+    get:
+      operationId: config_vars_list
+      description: |-
+        變數覆蓋：模板預設值 → 公司 → 業務線 → 服務 → 環境 → 主機，越後面越優先。
+        看要 `config.view`、改要該節點（或該主機所在節點）的 `config.edit`。
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: template
+        schema:
+          type: integer
+      tags:
+      - config-vars
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTemplateVarsList'
+          description: ''
+    post:
+      operationId: config_vars_create
+      description: |-
+        變數覆蓋：模板預設值 → 公司 → 業務線 → 服務 → 環境 → 主機，越後面越優先。
+        看要 `config.view`、改要該節點（或該主機所在節點）的 `config.edit`。
+      tags:
+      - config-vars
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateVarsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TemplateVarsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TemplateVarsRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateVars'
+          description: ''
+  /api/v1/config-vars/{id}:
+    get:
+      operationId: config_vars_retrieve
+      description: |-
+        變數覆蓋：模板預設值 → 公司 → 業務線 → 服務 → 環境 → 主機，越後面越優先。
+        看要 `config.view`、改要該節點（或該主機所在節點）的 `config.edit`。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 變數覆蓋.
+        required: true
+      tags:
+      - config-vars
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateVars'
+          description: ''
+    patch:
+      operationId: config_vars_partial_update
+      description: |-
+        變數覆蓋：模板預設值 → 公司 → 業務線 → 服務 → 環境 → 主機，越後面越優先。
+        看要 `config.view`、改要該節點（或該主機所在節點）的 `config.edit`。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 變數覆蓋.
+        required: true
+      tags:
+      - config-vars
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTemplateVarsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTemplateVarsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTemplateVarsRequest'
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateVars'
+          description: ''
+    delete:
+      operationId: config_vars_destroy
+      description: |-
+        變數覆蓋：模板預設值 → 公司 → 業務線 → 服務 → 環境 → 主機，越後面越優先。
+        看要 `config.view`、改要該節點（或該主機所在節點）的 `config.edit`。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 變數覆蓋.
+        required: true
+      tags:
+      - config-vars
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/dashboard/summary:
     get:
       operationId: dashboard_summary
@@ -3706,8 +4545,11 @@ components:
     ApprovalKindEnum:
       enum:
       - vm.provision
+      - config.push
       type: string
-      description: '* `vm.provision` - VM 申請'
+      description: |-
+        * `vm.provision` - VM 申請
+        * `config.push` - 正式環境配置下發
     ApprovalRequest:
       type: object
       properties:
@@ -3777,7 +4619,7 @@ components:
           type: integer
           nullable: true
           readOnly: true
-          description: 對應的申請單（VM 申請的 id）
+          description: 對應的單據：VM 申請的 id，或配置下發任務的 id（看 kind）
         can_decide:
           type: boolean
           readOnly: true
@@ -3907,6 +4749,8 @@ components:
       - provision_failed
       - token_create
       - token_revoke
+      - config_run
+      - config_done
       type: string
       description: |-
         * `create` - 新增
@@ -3925,6 +4769,8 @@ components:
         * `provision_failed` - 佈建失敗
         * `token_create` - 建立 API Token
         * `token_revoke` - 撤銷 API Token
+        * `config_run` - 建立配置下發
+        * `config_done` - 配置下發結束
     AuditChange:
       type: object
       properties:
@@ -4554,6 +5400,421 @@ components:
       required:
       - kind
       - name
+    ConfigHostStatusEnum:
+      enum:
+      - pending
+      - running
+      - ok
+      - changed
+      - failed
+      - unreachable
+      type: string
+      description: |-
+        * `pending` - 等待中
+        * `running` - 執行中
+        * `ok` - 沒有變更
+        * `changed` - 有變更
+        * `failed` - 失敗
+        * `unreachable` - 連不上
+    ConfigRun:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+          title: 模板版本
+        template:
+          type: integer
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        version_number:
+          type: integer
+          readOnly: true
+        node:
+          type: integer
+          readOnly: true
+          title: 目標業務線
+        node_label:
+          type: string
+          readOnly: true
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ConfigRunModeEnum'
+          readOnly: true
+          title: 方式
+        mode_label:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ConfigRunStatusEnum'
+          readOnly: true
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        requested_by:
+          type: integer
+          readOnly: true
+          title: 下發人
+        requested_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        needs_approval:
+          type: boolean
+          readOnly: true
+          title: 要審批
+        approval:
+          type: integer
+          readOnly: true
+          nullable: true
+        approval_status:
+          type: string
+          readOnly: true
+        decided_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        parent:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: 根據哪次任務
+          description: 從 dry-run 轉正式、重跑失敗的主機、或用舊版重跑（回滾）
+        executor:
+          type: string
+          readOnly: true
+          title: 執行器
+        stats:
+          readOnly: true
+          title: 結果統計
+        host_count:
+          type: integer
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+          title: 失敗原因
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 開始時間
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 結束時間
+      required:
+      - approval
+      - approval_status
+      - created_at
+      - decided_by_name
+      - error
+      - executor
+      - finished_at
+      - host_count
+      - id
+      - mode
+      - mode_label
+      - needs_approval
+      - node
+      - node_label
+      - parent
+      - requested_by
+      - requested_by_name
+      - started_at
+      - stats
+      - status
+      - status_label
+      - template
+      - template_name
+      - version
+      - version_number
+    ConfigRunDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+          title: 模板版本
+        template:
+          type: integer
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        version_number:
+          type: integer
+          readOnly: true
+        node:
+          type: integer
+          readOnly: true
+          title: 目標業務線
+        node_label:
+          type: string
+          readOnly: true
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ConfigRunModeEnum'
+          readOnly: true
+          title: 方式
+        mode_label:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ConfigRunStatusEnum'
+          readOnly: true
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        requested_by:
+          type: integer
+          readOnly: true
+          title: 下發人
+        requested_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        needs_approval:
+          type: boolean
+          readOnly: true
+          title: 要審批
+        approval:
+          type: integer
+          readOnly: true
+          nullable: true
+        approval_status:
+          type: string
+          readOnly: true
+        decided_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        parent:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: 根據哪次任務
+          description: 從 dry-run 轉正式、重跑失敗的主機、或用舊版重跑（回滾）
+        executor:
+          type: string
+          readOnly: true
+          title: 執行器
+        stats:
+          readOnly: true
+          title: 結果統計
+        host_count:
+          type: integer
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+          title: 失敗原因
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 開始時間
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 結束時間
+        dest:
+          type: string
+          readOnly: true
+        log:
+          type: string
+          readOnly: true
+          title: 日誌
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunHost'
+          readOnly: true
+      required:
+      - approval
+      - approval_status
+      - created_at
+      - decided_by_name
+      - dest
+      - error
+      - executor
+      - finished_at
+      - host_count
+      - hosts
+      - id
+      - log
+      - mode
+      - mode_label
+      - needs_approval
+      - node
+      - node_label
+      - parent
+      - requested_by
+      - requested_by_name
+      - started_at
+      - stats
+      - status
+      - status_label
+      - template
+      - template_name
+      - version
+      - version_number
+    ConfigRunModeEnum:
+      enum:
+      - check
+      - apply
+      type: string
+      description: |-
+        * `check` - dry-run（只看差異）
+        * `apply` - 正式下發
+    ConfigRunStatusEnum:
+      enum:
+      - awaiting_approval
+      - rejected
+      - queued
+      - running
+      - succeeded
+      - partial
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `awaiting_approval` - 待核准
+        * `rejected` - 已駁回
+        * `queued` - 排隊中
+        * `running` - 執行中
+        * `succeeded` - 成功
+        * `partial` - 部分失敗
+        * `failed` - 失敗
+        * `cancelled` - 已取消
+    ConfigTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        code:
+          type: string
+          title: 代碼
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          maxLength: 64
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TemplateKindEnum'
+          title: 類型
+        kind_label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          title: 說明
+        node:
+          type: integer
+          nullable: true
+          title: 所屬業務線
+          description: 留空＝平台共用模板（各業務線都能拿來下發，只有綁在公司節點的人能改）
+        node_label:
+          type: string
+          readOnly: true
+        latest_version:
+          allOf:
+          - $ref: '#/components/schemas/VersionBrief'
+          nullable: true
+          readOnly: true
+        version_count:
+          type: integer
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+          description: 目前登入者能不能改這個模板（出新版、改變數）
+        can_push:
+          type: boolean
+          readOnly: true
+          description: 目前登入者有沒有地方能下發這個模板
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - can_edit
+      - can_push
+      - code
+      - created_at
+      - id
+      - kind_label
+      - latest_version
+      - name
+      - node_label
+      - updated_at
+      - version_count
+    ConfigTemplateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          title: 代碼
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          maxLength: 64
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TemplateKindEnum'
+          title: 類型
+        description:
+          type: string
+          title: 說明
+        node:
+          type: integer
+          nullable: true
+          title: 所屬業務線
+          description: 留空＝平台共用模板（各業務線都能拿來下發，只有綁在公司節點的人能改）
+      required:
+      - code
+      - name
     CountItem:
       type: object
       properties:
@@ -4890,6 +6151,99 @@ components:
         * `rocky-9` - Rocky Linux 9
         * `debian-12` - Debian 12
         * `windows-2022` - Windows Server 2022
+    HostAccess:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        resource:
+          type: integer
+          title: 主機
+        resource_name:
+          type: string
+          readOnly: true
+        resource_ip:
+          type: string
+          readOnly: true
+          nullable: true
+        resource_kind:
+          type: string
+          readOnly: true
+        node:
+          type: integer
+          readOnly: true
+          nullable: true
+        node_label:
+          type: string
+          readOnly: true
+        address:
+          title: 連線位址
+          description: 留空就用資源的 IP；可以填管理網段 IP 或主機名稱
+          oneOf:
+          - type: string
+            pattern: ^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$
+            maxLength: 253
+          - type: string
+            maxLength: 0
+        port:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: SSH 埠
+        user:
+          type: string
+          title: SSH 帳號
+          pattern: ^[a-z_][a-z0-9_-]{0,31}$
+          maxLength: 32
+        enabled:
+          type: boolean
+          title: 允許下發
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+      required:
+      - created_at
+      - id
+      - node
+      - node_label
+      - resource
+      - resource_ip
+      - resource_kind
+      - resource_name
+    HostAccessRequest:
+      type: object
+      properties:
+        resource:
+          type: integer
+          title: 主機
+        address:
+          title: 連線位址
+          description: 留空就用資源的 IP；可以填管理網段 IP 或主機名稱
+          oneOf:
+          - type: string
+            pattern: ^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$
+            maxLength: 253
+          - type: string
+            maxLength: 0
+        port:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: SSH 埠
+        user:
+          type: string
+          minLength: 1
+          title: SSH 帳號
+          pattern: ^[a-z_][a-z0-9_-]{0,31}$
+          maxLength: 32
+        enabled:
+          type: boolean
+          title: 允許下發
+      required:
+      - resource
     Hypervisor:
       type: object
       properties:
@@ -5605,6 +6959,48 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CollectSource'
+    PaginatedConfigRunList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRun'
+    PaginatedConfigTemplateList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigTemplate'
     PaginatedDeviceList:
       type: object
       required:
@@ -5626,6 +7022,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Device'
+    PaginatedHostAccessList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostAccess'
     PaginatedHypervisorList:
       type: object
       required:
@@ -5752,6 +7169,48 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoleBinding'
+    PaginatedTemplateVarsList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateVars'
+    PaginatedTemplateVersionList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateVersion'
     PaginatedVCenterList:
       type: object
       required:
@@ -5918,6 +7377,32 @@ components:
           minimum: 0
           title: 排程間隔（分鐘）
           description: 0＝只手動
+    PatchedConfigTemplateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          title: 代碼
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          maxLength: 64
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/TemplateKindEnum'
+          title: 類型
+        description:
+          type: string
+          title: 說明
+        node:
+          type: integer
+          nullable: true
+          title: 所屬業務線
+          description: 留空＝平台共用模板（各業務線都能拿來下發，只有綁在公司節點的人能改）
     PatchedDeviceRequest:
       type: object
       properties:
@@ -6012,6 +7497,35 @@ components:
         remark:
           type: string
           title: 備註
+    PatchedHostAccessRequest:
+      type: object
+      properties:
+        resource:
+          type: integer
+          title: 主機
+        address:
+          title: 連線位址
+          description: 留空就用資源的 IP；可以填管理網段 IP 或主機名稱
+          oneOf:
+          - type: string
+            pattern: ^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*[A-Za-z0-9])?$
+            maxLength: 253
+          - type: string
+            maxLength: 0
+        port:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: SSH 埠
+        user:
+          type: string
+          minLength: 1
+          title: SSH 帳號
+          pattern: ^[a-z_][a-z0-9_-]{0,31}$
+          maxLength: 32
+        enabled:
+          type: boolean
+          title: 允許下發
     PatchedIDCRequest:
       type: object
       properties:
@@ -6104,6 +7618,19 @@ components:
             type: string
             minLength: 1
             title: 權限碼
+    PatchedTemplateVarsRequest:
+      type: object
+      properties:
+        template:
+          type: integer
+        node:
+          type: integer
+          nullable: true
+        resource:
+          type: integer
+          nullable: true
+        values:
+          title: 變數
     PatchedVMRequestRequest:
       type: object
       properties:
@@ -6309,6 +7836,16 @@ components:
       - status
       - u_height
       - u_start
+    RerunRequest:
+      type: object
+      properties:
+        only_failed:
+          type: boolean
+          default: true
+          description: 只重跑失敗或連不上的主機
+        version:
+          type: integer
+          description: 換成同模板的另一個版本（舊版＝回滾）
     Resource:
       type: object
       properties:
@@ -6749,6 +8286,104 @@ components:
       description: |-
         * `name_prefix` - 名稱前綴
         * `tag` - 標籤等於
+    RunCreateRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+        node:
+          type: integer
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ConfigRunModeEnum'
+          default: check
+        resources:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 只下發這幾台（留空＝節點底下全部）
+          maxItems: 200
+        tags:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 128
+          description: '只下發標籤符合的主機，例如 {"role": "web"}'
+      required:
+      - node
+      - version
+    RunHost:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        resource:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: 主機
+        name:
+          type: string
+          readOnly: true
+          title: 主機名稱
+        address:
+          type: string
+          readOnly: true
+          title: 連線位址
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ConfigHostStatusEnum'
+          readOnly: true
+          title: 結果
+        status_label:
+          type: string
+          readOnly: true
+        diff:
+          type: string
+          readOnly: true
+          title: 差異
+        message:
+          type: string
+          readOnly: true
+          title: 訊息
+        variables:
+          readOnly: true
+          title: 實際用到的變數
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 完成時間
+      required:
+      - address
+      - diff
+      - finished_at
+      - id
+      - message
+      - name
+      - resource
+      - status
+      - status_label
+      - variables
+    RunPreview:
+      type: object
+      properties:
+        host_count:
+          type: integer
+        hosts:
+          type: array
+          items:
+            type: string
+        needs_approval:
+          type: boolean
+      required:
+      - host_count
+      - hosts
+      - needs_approval
     Scope:
       type: object
       properties:
@@ -6775,6 +8410,157 @@ components:
         * `redfish` - iDRAC（Redfish）
         * `aws` - AWS
         * `aliyun` - 阿里雲
+    TemplateKindEnum:
+      enum:
+      - file
+      - users
+      type: string
+      description: |-
+        * `file` - 設定檔（Jinja2）
+        * `users` - 系統使用者
+    TemplateValidatorEnum:
+      enum:
+      - none
+      - sshd
+      type: string
+      description: |-
+        * `none` - 不檢查
+        * `sshd` - sshd -t（sshd 設定）
+    TemplateVars:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        template:
+          type: integer
+        node:
+          type: integer
+          nullable: true
+        resource:
+          type: integer
+          nullable: true
+        scope_label:
+          type: string
+          readOnly: true
+        values:
+          title: 變數
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - id
+      - scope_label
+      - template
+      - updated_at
+    TemplateVarsRequest:
+      type: object
+      properties:
+        template:
+          type: integer
+        node:
+          type: integer
+          nullable: true
+        resource:
+          type: integer
+          nullable: true
+        values:
+          title: 變數
+      required:
+      - template
+    TemplateVersion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        template:
+          type: integer
+          readOnly: true
+          title: 模板
+        number:
+          type: integer
+          readOnly: true
+          title: 版本
+        content:
+          type: string
+          title: 內容（Jinja2）
+          description: 設定檔類型才用
+        dest:
+          title: 目的路徑
+          oneOf:
+          - type: string
+            pattern: ^/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+$
+            maxLength: 255
+          - type: string
+            maxLength: 0
+        mode:
+          type: string
+          title: 檔案權限
+          pattern: ^0[0-7]{3}$
+          maxLength: 4
+        validate:
+          allOf:
+          - $ref: '#/components/schemas/TemplateValidatorEnum'
+          title: 寫入前檢查
+        validate_label:
+          type: string
+          readOnly: true
+        defaults:
+          title: 預設變數
+        note:
+          type: string
+          title: 這版改了什麼
+          maxLength: 200
+        created_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+      required:
+      - created_at
+      - created_by_name
+      - id
+      - number
+      - template
+      - validate_label
+    TemplateVersionRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          title: 內容（Jinja2）
+          description: 設定檔類型才用
+        dest:
+          title: 目的路徑
+          oneOf:
+          - type: string
+            pattern: ^/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+$
+            maxLength: 255
+          - type: string
+            maxLength: 0
+        mode:
+          type: string
+          minLength: 1
+          title: 檔案權限
+          pattern: ^0[0-7]{3}$
+          maxLength: 4
+        validate:
+          allOf:
+          - $ref: '#/components/schemas/TemplateValidatorEnum'
+          title: 寫入前檢查
+        defaults:
+          title: 預設變數
+        note:
+          type: string
+          title: 這版改了什麼
+          maxLength: 200
     Timeline:
       type: object
       properties:
@@ -7331,6 +9117,30 @@ components:
       - cidr
       - id
       - vpc_id
+    VersionBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+          title: 版本
+        note:
+          type: string
+          readOnly: true
+          title: 這版改了什麼
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+      required:
+      - created_at
+      - id
+      - note
+      - number
     VirtualMachine:
       type: object
       properties:

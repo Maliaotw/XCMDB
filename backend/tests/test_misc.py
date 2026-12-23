@@ -13,12 +13,18 @@ BACKEND = Path(__file__).resolve().parent.parent
 def test_seed_demo_builds_the_qingshi_company_and_is_idempotent(capsys):
     call_command("seed_demo")
     total = Resource.objects.count()
-    assert total == 593  # incl. the VM built by the seeded 完成 VM 申請
+    assert total == 598  # incl. the VM built by the seeded 完成 VM 申請 and the 5 config-push fake hosts
     unassigned = Resource.objects.filter(node=None).count()
     assert 0.05 < unassigned / total < 0.12
+    from apps.configmgmt.models import ConfigTemplate, HostAccess, TemplateVersion
+
+    assert HostAccess.objects.count() == 5 and ConfigTemplate.objects.count() == 3
+    assert TemplateVersion.objects.filter(template__code="nginx-site").count() == 2
     call_command("seed_demo")
     assert Resource.objects.count() == total
     assert "略過" in capsys.readouterr().out
+    call_command("seed_demo", "--reset")  # a reset wipes runs/templates first instead of hitting PROTECT
+    assert Resource.objects.count() == total and HostAccess.objects.count() == 5
 
 
 def test_seeded_ops_sees_only_pay(api, django_user_model):

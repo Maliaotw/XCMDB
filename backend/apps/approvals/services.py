@@ -20,6 +20,7 @@ from .models import ApprovalRequest, ApprovalStatus
 #: kind → "module.function(approval, approved: bool, request)" called inside the deciding transaction
 HANDLERS = {
     "vm.provision": "apps.provision.services.on_approval_decided",
+    "config.push": "apps.configmgmt.services.on_approval_decided",
 }
 
 

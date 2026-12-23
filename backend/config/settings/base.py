@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.approvals",
     "apps.provision",
+    "apps.configmgmt",
 ]
 
 MIDDLEWARE = [
@@ -151,7 +152,7 @@ REFRESH_COOKIE_SAMESITE = "Strict"
 SPECTACULAR_SETTINGS = {
     "TITLE": "XCMDB API",
     "DESCRIPTION": "XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。",
-    "VERSION": "2.0.0-phase3",
+    "VERSION": "2.0.0-phase4",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
@@ -178,6 +179,11 @@ SPECTACULAR_SETTINGS = {
         "VMRequestStatusEnum": "apps.provision.models.RequestStatus",
         "GuestOSEnum": "apps.provision.models.GuestOS",
         "ProvisionerEnum": "apps.provision.models.Provisioner",
+        "TemplateKindEnum": "apps.configmgmt.models.TemplateKind",
+        "TemplateValidatorEnum": "apps.configmgmt.models.Validator",
+        "ConfigRunModeEnum": "apps.configmgmt.models.RunMode",
+        "ConfigRunStatusEnum": "apps.configmgmt.models.RunStatus",
+        "ConfigHostStatusEnum": "apps.configmgmt.models.HostStatus",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
@@ -208,3 +214,14 @@ COLLECT_ALLOW_DEBUG_DELAY = env.bool("COLLECT_ALLOW_DEBUG_DELAY", default=False)
 CELERY_BEAT_SCHEDULE = {
     "schedule-due-sources": {"task": "apps.collect.tasks.schedule_due_sources", "schedule": 60.0},
 }
+
+# --- 配置管理（phase 4）: Ansible over SSH; the key is a file on the worker, never in the database --
+CONFIG_EXECUTOR = env("CONFIG_EXECUTOR", default="ansible")  # "ansible" | "sim" (in-memory hosts)
+CONFIG_SSH_KEY_FILE = env("CONFIG_SSH_KEY_FILE", default="/var/lib/xcmdb/ssh/id_ed25519")
+#: the simulated hosts get new host keys on every start; turn this on (with known_hosts) for real hosts
+CONFIG_SSH_HOST_KEY_CHECKING = env.bool("CONFIG_SSH_HOST_KEY_CHECKING", default=False)
+CONFIG_SSH_CONNECT_TIMEOUT = env.int("CONFIG_SSH_CONNECT_TIMEOUT", default=10)
+CONFIG_FORKS = env.int("CONFIG_FORKS", default=10)
+CONFIG_RUN_TIMEOUT = env.int("CONFIG_RUN_TIMEOUT", default=600)
+#: a real push to hosts under an 環境 with one of these codes waits for 審批
+CONFIG_APPROVAL_ENV_CODES = env.list("CONFIG_APPROVAL_ENV_CODES", default=["prod"])

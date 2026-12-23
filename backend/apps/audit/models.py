@@ -28,6 +28,8 @@ class AuditAction(models.TextChoices):
     PROVISION_FAILED = "provision_failed", "佈建失敗"
     TOKEN_CREATE = "token_create", "建立 API Token"
     TOKEN_REVOKE = "token_revoke", "撤銷 API Token"
+    CONFIG_RUN = "config_run", "建立配置下發"
+    CONFIG_DONE = "config_done", "配置下發結束"
 
 
 class AuditLog(models.Model):

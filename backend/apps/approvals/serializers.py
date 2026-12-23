@@ -15,7 +15,7 @@ class ApprovalRequestSerializer(serializers.ModelSerializer):
     node_label = serializers.SerializerMethodField()
     requester_name = serializers.SerializerMethodField()
     decided_by_name = serializers.SerializerMethodField()
-    subject_id = serializers.SerializerMethodField(help_text="對應的申請單（VM 申請的 id）")
+    subject_id = serializers.SerializerMethodField(help_text="對應的單據：VM 申請的 id，或配置下發任務的 id（看 kind）")
     can_decide = serializers.SerializerMethodField(help_text="目前登入者能不能核准或駁回")
 
     class Meta:
@@ -55,8 +55,12 @@ class ApprovalRequestSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_subject_id(self, obj):
-        vm_request = getattr(obj, "vm_request", None)
-        return vm_request.pk if vm_request is not None else None
+        for related in ("vm_request", "config_run"):
+            try:
+                return getattr(obj, related).pk
+            except AttributeError:
+                continue
+        return None
 
     @extend_schema_field(serializers.BooleanField())
     def get_can_decide(self, obj):
