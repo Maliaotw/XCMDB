@@ -1,0 +1,294 @@
+{
+ "items": [
+  {
+   "fields": {
+    "db_class": "pg.n2.medium.1",
+    "db_id": "pgm-member-sg-01",
+    "endpoint": "pgm-member-sg-01.postgresql.rds.aliyuncs.com",
+    "engine": "PostgreSQL",
+    "engine_version": "16.0",
+    "name": "會員庫",
+    "vpc_id": "vpc-simapsoutheast1"
+   },
+   "key": "ap-southeast-1/pgm-member-sg-01",
+   "kind": "cloud_database",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "member",
+    "env": "prod",
+    "service": "member-api"
+   }
+  },
+  {
+   "fields": {
+    "db_class": "mysql.n2.medium.1",
+    "db_id": "rm-misc-hk-01",
+    "endpoint": "rm-misc-hk-01.mysql.rds.aliyuncs.com",
+    "engine": "MySQL",
+    "engine_version": "8.0",
+    "name": "雜項庫",
+    "vpc_id": "vpc-simcnhongkong"
+   },
+   "key": "cn-hongkong/rm-misc-hk-01",
+   "kind": "cloud_database",
+   "parent": "cn-hongkong",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "db_class": "mysql.n2.medium.1",
+    "db_id": "rm-pay-hk-01",
+    "endpoint": "rm-pay-hk-01.mysql.rds.aliyuncs.com",
+    "engine": "MySQL",
+    "engine_version": "8.0",
+    "name": "支付主庫",
+    "vpc_id": "vpc-simcnhongkong"
+   },
+   "key": "cn-hongkong/rm-pay-hk-01",
+   "kind": "cloud_database",
+   "parent": "cn-hongkong",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000003",
+    "instance_type": "ecs.g7.large",
+    "ip": "192.168.16.13",
+    "name": "member-sg-01",
+    "public_ip": "47.75.0.13",
+    "state": "running",
+    "vpc_id": "vpc-simapsoutheast1",
+    "zone": "ap-southeast-1-b"
+   },
+   "key": "ap-southeast-1/i-sim00000000000000003",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "member",
+    "env": "prod",
+    "service": "member-api"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000004",
+    "instance_type": "ecs.g7.large",
+    "ip": "192.168.16.14",
+    "name": "member-sg-stg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-simapsoutheast1",
+    "zone": "ap-southeast-1-b"
+   },
+   "key": "ap-southeast-1/i-sim00000000000000004",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "member",
+    "env": "staging",
+    "service": "member-api"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000005",
+    "instance_type": "ecs.c7.xlarge",
+    "ip": "192.168.16.15",
+    "name": "content-sg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-simapsoutheast1",
+    "zone": "ap-southeast-1-b"
+   },
+   "key": "ap-southeast-1/i-sim00000000000000005",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "content",
+    "env": "prod",
+    "service": "content-api"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000006",
+    "instance_type": "ecs.c7.xlarge",
+    "ip": "192.168.16.16",
+    "name": "reco-sg-01",
+    "public_ip": "47.75.0.16",
+    "state": "running",
+    "vpc_id": "vpc-simapsoutheast1",
+    "zone": "ap-southeast-1-b"
+   },
+   "key": "ap-southeast-1/i-sim00000000000000006",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "content",
+    "env": "prod",
+    "service": "reco"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000009",
+    "instance_type": "ecs.t6-c1m2.large",
+    "ip": "192.168.16.19",
+    "name": "tmp-test-sg",
+    "public_ip": "47.75.0.19",
+    "state": "running",
+    "vpc_id": "vpc-simapsoutheast1",
+    "zone": "ap-southeast-1-b"
+   },
+   "key": "ap-southeast-1/i-sim00000000000000009",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000000",
+    "instance_type": "ecs.g7.large",
+    "ip": "192.168.0.10",
+    "name": "pay-api-hk-01",
+    "public_ip": "47.75.0.10",
+    "state": "running",
+    "vpc_id": "vpc-simcnhongkong",
+    "zone": "cn-hongkong-b"
+   },
+   "key": "cn-hongkong/i-sim00000000000000000",
+   "kind": "cloud_instance",
+   "parent": "cn-hongkong",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000001",
+    "instance_type": "ecs.g7.large",
+    "ip": "192.168.0.11",
+    "name": "pay-api-hk-02",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-simcnhongkong",
+    "zone": "cn-hongkong-b"
+   },
+   "key": "cn-hongkong/i-sim00000000000000001",
+   "kind": "cloud_instance",
+   "parent": "cn-hongkong",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000002",
+    "instance_type": "ecs.c7.xlarge",
+    "ip": "192.168.0.12",
+    "name": "risk-hk-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-simcnhongkong",
+    "zone": "cn-hongkong-b"
+   },
+   "key": "cn-hongkong/i-sim00000000000000002",
+   "kind": "cloud_instance",
+   "parent": "cn-hongkong",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "risk"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000007",
+    "instance_type": "ecs.r7.2xlarge",
+    "ip": "192.168.0.17",
+    "name": "dwh-hk-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-simcnhongkong",
+    "zone": "cn-hongkong-b"
+   },
+   "key": "cn-hongkong/i-sim00000000000000007",
+   "kind": "cloud_instance",
+   "parent": "cn-hongkong",
+   "tags": {
+    "business": "data",
+    "env": "prod",
+    "service": "dwh"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-sim00000000000000008",
+    "instance_type": "ecs.t6-c1m2.large",
+    "ip": "192.168.0.18",
+    "name": "bastion-hk",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-simcnhongkong",
+    "zone": "cn-hongkong-b"
+   },
+   "key": "cn-hongkong/i-sim00000000000000008",
+   "kind": "cloud_instance",
+   "parent": "cn-hongkong",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "code": "ap-southeast-1",
+    "name": "新加坡"
+   },
+   "key": "ap-southeast-1",
+   "kind": "region",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "code": "cn-hongkong",
+    "name": "中國香港"
+   },
+   "key": "cn-hongkong",
+   "kind": "region",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cidr": "192.168.16.0/20",
+    "name": "新加坡-main",
+    "vpc_id": "vpc-simapsoutheast1"
+   },
+   "key": "ap-southeast-1/vpc-simapsoutheast1",
+   "kind": "vpc",
+   "parent": "ap-southeast-1",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cidr": "192.168.0.0/20",
+    "name": "中國香港-main",
+    "vpc_id": "vpc-simcnhongkong"
+   },
+   "key": "cn-hongkong/vpc-simcnhongkong",
+   "kind": "vpc",
+   "parent": "cn-hongkong",
+   "tags": {}
+  }
+ ],
+ "meta": {
+  "account_id": ""
+ }
+}

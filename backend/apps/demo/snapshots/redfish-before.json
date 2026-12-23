@@ -1,0 +1,24 @@
+{
+ "items": [
+  {
+   "fields": {
+    "cpu_cores": 8,
+    "health": "OK",
+    "manufacturer": "Contoso",
+    "memory_gb": 96,
+    "model": "3500",
+    "name": "web483",
+    "power": "on",
+    "sn": "437XR1138R2"
+   },
+   "key": "437XR1138R2",
+   "kind": "server",
+   "parent": null,
+   "tags": {}
+  }
+ ],
+ "meta": {
+  "redfish_version": "1.15.0",
+  "uuid": "92384634-2938-2342-8820-489239905423"
+ }
+}

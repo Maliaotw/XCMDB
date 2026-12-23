@@ -1,0 +1,357 @@
+{
+ "items": [
+  {
+   "fields": {
+    "db_class": "db.r6g.large",
+    "db_id": "pay-tokyo-db-01",
+    "endpoint": "pay-tokyo-db-01.aaaaaaaaaa.ap-northeast-1.rds.amazonaws.com",
+    "engine": "postgres",
+    "engine_version": "9.3.3",
+    "name": "pay-tokyo-db-01",
+    "vpc_id": "vpc-e7638ef60489cd3ed"
+   },
+   "key": "ap-northeast-1/pay-tokyo-db-01",
+   "kind": "cloud_database",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "db_class": "db.r6g.large",
+    "db_id": "content-sg-db-01",
+    "endpoint": "content-sg-db-01.aaaaaaaaaa.ap-southeast-1.rds.amazonaws.com",
+    "engine": "mysql",
+    "engine_version": "5.6.21",
+    "name": "content-sg-db-01",
+    "vpc_id": "vpc-cf8c1d09e5227114e"
+   },
+   "key": "ap-southeast-1/content-sg-db-01",
+   "kind": "cloud_database",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "content",
+    "env": "prod",
+    "service": "content-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-278cc2b558e8eadf1",
+    "instance_type": "m6i.large",
+    "ip": "10.100.1.4",
+    "name": "pay-api-tokyo-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-e7638ef60489cd3ed",
+    "zone": "ap-northeast-1d"
+   },
+   "key": "ap-northeast-1/i-278cc2b558e8eadf1",
+   "kind": "cloud_instance",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-2f5c37585121b81d1",
+    "instance_type": "m6i.large",
+    "ip": "10.100.1.5",
+    "name": "pay-api-tokyo-02",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-e7638ef60489cd3ed",
+    "zone": "ap-northeast-1d"
+   },
+   "key": "ap-northeast-1/i-2f5c37585121b81d1",
+   "kind": "cloud_instance",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-4f9b499c5dec52384",
+    "instance_type": "m6i.large",
+    "ip": "10.100.1.7",
+    "name": "member-api-tokyo-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-e7638ef60489cd3ed",
+    "zone": "ap-northeast-1d"
+   },
+   "key": "ap-northeast-1/i-4f9b499c5dec52384",
+   "kind": "cloud_instance",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "member",
+    "env": "prod",
+    "service": "member-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-59073c75d581f8bb1",
+    "instance_type": "m6i.large",
+    "ip": "10.100.1.6",
+    "name": "settle-tokyo-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-e7638ef60489cd3ed",
+    "zone": "ap-northeast-1d"
+   },
+   "key": "ap-northeast-1/i-59073c75d581f8bb1",
+   "kind": "cloud_instance",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "settle",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-61a2517ca717ddd55",
+    "instance_type": "m6i.large",
+    "ip": "10.100.1.10",
+    "name": "member-api-tokyo-02",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-e7638ef60489cd3ed",
+    "zone": "ap-northeast-1d"
+   },
+   "key": "ap-northeast-1/i-61a2517ca717ddd55",
+   "kind": "cloud_instance",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "member",
+    "env": "prod",
+    "service": "member-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-69005e6b4841e651f",
+    "instance_type": "m6i.large",
+    "ip": "10.100.1.8",
+    "name": "sso-tokyo-stg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-e7638ef60489cd3ed",
+    "zone": "ap-northeast-1d"
+   },
+   "key": "ap-northeast-1/i-69005e6b4841e651f",
+   "kind": "cloud_instance",
+   "parent": "ap-northeast-1",
+   "tags": {
+    "business": "member",
+    "env": "staging",
+    "service": "sso",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-0ba70049ddb9483ab",
+    "instance_type": "m6i.large",
+    "ip": "10.101.1.7",
+    "name": "dwh-sg-stg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-cf8c1d09e5227114e",
+    "zone": "ap-southeast-1a"
+   },
+   "key": "ap-southeast-1/i-0ba70049ddb9483ab",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "data",
+    "env": "staging",
+    "service": "dwh",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-648edf0bf151d4b1b",
+    "instance_type": "t3.micro",
+    "ip": "10.101.1.8",
+    "name": "bastion-sg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-cf8c1d09e5227114e",
+    "zone": "ap-southeast-1a"
+   },
+   "key": "ap-southeast-1/i-648edf0bf151d4b1b",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-96fbfff483d09382c",
+    "instance_type": "m6i.large",
+    "ip": "10.101.1.6",
+    "name": "report-sg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-cf8c1d09e5227114e",
+    "zone": "ap-southeast-1a"
+   },
+   "key": "ap-southeast-1/i-96fbfff483d09382c",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "data",
+    "env": "prod",
+    "service": "report",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-a2b11083474ef0a65",
+    "instance_type": "m6i.large",
+    "ip": "10.101.1.4",
+    "name": "content-api-sg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-cf8c1d09e5227114e",
+    "zone": "ap-southeast-1a"
+   },
+   "key": "ap-southeast-1/i-a2b11083474ef0a65",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "content",
+    "env": "prod",
+    "service": "content-api",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-cda78d25ace31be66",
+    "instance_type": "m6i.large",
+    "ip": "10.101.1.5",
+    "name": "reco-sg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-cf8c1d09e5227114e",
+    "zone": "ap-southeast-1a"
+   },
+   "key": "ap-southeast-1/i-cda78d25ace31be66",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "business": "content",
+    "env": "prod",
+    "service": "reco",
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "instance_id": "i-f2be4eeab8d33de5f",
+    "instance_type": "t3.micro",
+    "ip": "10.101.1.9",
+    "name": "tmp-sg-01",
+    "public_ip": null,
+    "state": "running",
+    "vpc_id": "vpc-cf8c1d09e5227114e",
+    "zone": "ap-southeast-1a"
+   },
+   "key": "ap-southeast-1/i-f2be4eeab8d33de5f",
+   "kind": "cloud_instance",
+   "parent": "ap-southeast-1",
+   "tags": {
+    "xcmdb-sim": "1"
+   }
+  },
+  {
+   "fields": {
+    "code": "ap-northeast-1",
+    "name": ""
+   },
+   "key": "ap-northeast-1",
+   "kind": "region",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "code": "ap-southeast-1",
+    "name": ""
+   },
+   "key": "ap-southeast-1",
+   "kind": "region",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cidr": "172.31.0.0/16",
+    "name": "",
+    "vpc_id": "vpc-4b5a6680c4bb9d300"
+   },
+   "key": "ap-northeast-1/vpc-4b5a6680c4bb9d300",
+   "kind": "vpc",
+   "parent": "ap-northeast-1",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cidr": "10.100.0.0/16",
+    "name": "ap-northeast-1-main",
+    "vpc_id": "vpc-e7638ef60489cd3ed"
+   },
+   "key": "ap-northeast-1/vpc-e7638ef60489cd3ed",
+   "kind": "vpc",
+   "parent": "ap-northeast-1",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cidr": "10.101.0.0/16",
+    "name": "ap-southeast-1-main",
+    "vpc_id": "vpc-cf8c1d09e5227114e"
+   },
+   "key": "ap-southeast-1/vpc-cf8c1d09e5227114e",
+   "kind": "vpc",
+   "parent": "ap-southeast-1",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cidr": "172.31.0.0/16",
+    "name": "",
+    "vpc_id": "vpc-dab1cecb1bf8466c2"
+   },
+   "key": "ap-southeast-1/vpc-dab1cecb1bf8466c2",
+   "kind": "vpc",
+   "parent": "ap-southeast-1",
+   "tags": {}
+  }
+ ],
+ "meta": {
+  "account_id": "123456789012"
+ }
+}

@@ -208,8 +208,14 @@ class VSphereProvisioner:
 
 
 def provisioner_for(request, progress):
-    """vSphere when a vCenter 採集來源 collected this cluster; otherwise the simulator."""
+    """vSphere when a vCenter 採集來源 collected this cluster; otherwise the simulator.
+    The public demo (DEMO_LITE) has no vCenter to build in, so it always simulates."""
+    from django.conf import settings
+
     from apps.collect.models import CollectSource, SourceKind
+
+    if settings.DEMO_LITE:
+        return "sim", SimProvisioner(request, progress), None
 
     cluster = request.cluster
     source = None

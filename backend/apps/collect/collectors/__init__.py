@@ -7,8 +7,14 @@ __all__ = ["CollectError", "ConfigError", "Credentials", "Item", "Snapshot", "ge
 
 def get_collector(kind: str):
     """The collector class for a source kind. Imported lazily so a missing SDK only breaks its own kind."""
+    from django.conf import settings
+
     from apps.collect.models import SourceKind
 
+    if settings.DEMO_LITE:  # the public demo runs no simulators: replay what they returned
+        from apps.demo.replay import ReplayCollector
+
+        return ReplayCollector
     if kind == SourceKind.VCENTER:
         from .vsphere import VSphereCollector
 

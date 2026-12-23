@@ -69,9 +69,13 @@ def seed(fake_hosts: list[Resource], rng: random.Random, created_by=None) -> dic
         agent = Agent.objects.create(resource=resource, key_id=key_id, salt=salt, created_by=created_by)
         return agent, signing.derive_secret(key_id, salt)
 
-    for vm in fake_hosts:
-        agent, secret = make(vm)
-        creds["real"].append({"resource": vm.name, "key_id": agent.key_id, "secret": secret})
+    if settings.DEMO_LITE:
+        # The public demo runs no fake-host containers: their agents are simulated like the rest.
+        sim_hosts = list(fake_hosts) + sim_hosts
+    else:
+        for vm in fake_hosts:
+            agent, secret = make(vm)
+            creds["real"].append({"resource": vm.name, "key_id": agent.key_id, "secret": secret})
 
     samples = []
     steps = HISTORY_HOURS * 60 // HISTORY_STEP_MINUTES

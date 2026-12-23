@@ -14,6 +14,10 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+# Render sets the service's public host name; nothing to configure by hand there.
+if RENDER_HOST := env("RENDER_EXTERNAL_HOSTNAME", default=""):
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -43,6 +47,7 @@ INSTALLED_APPS = [
     "apps.configmgmt",
     "apps.agents",
     "apps.topology",
+    "apps.demo",
 ]
 
 MIDDLEWARE = [
@@ -225,7 +230,7 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 # --- 配置管理（phase 4）: Ansible over SSH; the key is a file on the worker, never in the database --
-CONFIG_EXECUTOR = env("CONFIG_EXECUTOR", default="ansible")  # "ansible" | "sim" (in-memory hosts)
+CONFIG_EXECUTOR = env("CONFIG_EXECUTOR", default="ansible")  # "ansible" | "sim" (in-memory) | "demo-sim"
 CONFIG_SSH_KEY_FILE = env("CONFIG_SSH_KEY_FILE", default="/var/lib/xcmdb/ssh/id_ed25519")
 #: the simulated hosts get new host keys on every start; turn this on (with known_hosts) for real hosts
 CONFIG_SSH_HOST_KEY_CHECKING = env.bool("CONFIG_SSH_HOST_KEY_CHECKING", default=False)
@@ -256,3 +261,38 @@ AGENT_HISTORY_DAYS = env.int("AGENT_HISTORY_DAYS", default=7)
 AGENT_MAX_BODY_BYTES = env.int("AGENT_MAX_BODY_BYTES", default=256 * 1024)
 #: seed_demo writes the demo agents' credentials here (a volume the fake hosts and agent-sim read)
 AGENT_CREDENTIALS_DIR = env("AGENT_CREDENTIALS_DIR", default="")
+
+# --- 公開 demo（phase 6）: one container, no simulator containers, data resets every day ----------
+#: replay recorded simulator snapshots, simulate the agents in the worker, Ansible → in-memory hosts
+DEMO_LITE = env.bool("DEMO_LITE", default=False)
+#: reset when the data is older than this (checked on every worker start and every night at 04:00)
+DEMO_RESET_HOURS = env.int("DEMO_RESET_HOURS", default=20)
+#: the simulated agents report this often; they post to the demo's own gunicorn, signed like a real agent
+DEMO_AGENT_INTERVAL = env.int("DEMO_AGENT_INTERVAL", default=300)
+DEMO_AGENT_SERVER = env("DEMO_AGENT_SERVER", default="http://127.0.0.1:8000")
+#: the built SPA; when set, Django serves it (one origin, so the refresh cookie needs no CORS)
+DEMO_SPA_DIR = env("DEMO_SPA_DIR", default="")
+if DEMO_LITE:
+    from celery.schedules import crontab
+
+    CONFIG_EXECUTOR = "demo-sim"  # SimExecutor whose hosts are kept in the database (apps.demo.executor)
+    PASSWORD_HASHERS = [
+        "core.hashers.DemoPBKDF2PasswordHasher",
+        "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    ]
+    CELERY_BEAT_SCHEDULE |= {
+        "demo-agents": {"task": "apps.demo.tasks.demo_tick", "schedule": float(DEMO_AGENT_INTERVAL)},
+        "demo-reap": {
+            "task": "apps.demo.tasks.demo_reap",
+            "schedule": env.float("COLLECT_REAP_INTERVAL", default=30.0),
+        },
+        "demo-nightly-reset": {"task": "apps.demo.tasks.demo_reset", "schedule": crontab(hour=4, minute=0)},
+    }
+if DEMO_SPA_DIR:
+    WHITENOISE_ROOT = DEMO_SPA_DIR
+    #: Vite puts a content hash in every file under /assets/: cache those for a year
+    WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/"
+#: one JSON object per log line (LOG_FORMAT=json) for hosts that index logs
+if env("LOG_FORMAT", default="text") == "json":
+    LOGGING["formatters"] = {"json": {"()": "core.logging.JsonFormatter"}}
+    LOGGING["handlers"]["console"]["formatter"] = "json"

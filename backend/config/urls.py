@@ -1,5 +1,9 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib import admin
-from django.http import JsonResponse
+from django.db import connection
+from django.http import FileResponse, Http404, JsonResponse
 from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
@@ -87,11 +91,39 @@ def healthz(_request):
     return JsonResponse({"status": "ok"})
 
 
+def readyz(_request):
+    """Ready = the database answers. The demo adds when its data was last reset (no auth, no secrets)."""
+    with connection.cursor() as cur:
+        cur.execute("SELECT 1")
+    body = {"status": "ok", "demo": settings.DEMO_LITE}
+    if settings.DEMO_LITE:
+        from apps.demo.models import DemoState
+
+        state = DemoState.objects.filter(pk=1).first()
+        body["last_reset_at"] = state.last_reset_at.isoformat() if state and state.last_reset_at else None
+    return JsonResponse(body)
+
+
+def spa_index(_request):
+    """Any path that isn't the API: the SPA's index.html (Vue Router takes it from there)."""
+    index = Path(settings.DEMO_SPA_DIR) / "index.html"
+    if not index.is_file():
+        raise Http404
+    response = FileResponse(index.open("rb"), content_type="text/html; charset=utf-8")
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
 urlpatterns = [
     path("api/v1/", include(api_v1)),
     path("api/schema", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger"),
     path("api/healthz", healthz),
-    path("admin/", admin.site.urls),
+    path("api/readyz", readyz),
     re_path(r"^api/", api_not_found),
 ]
+# The public demo has no staff accounts; leave the admin site out of it altogether.
+if not settings.DEMO_LITE:
+    urlpatterns.append(path("admin/", admin.site.urls))
+if settings.DEMO_SPA_DIR:
+    urlpatterns.append(re_path(r"^(?!api/|admin/|static/).*$", spa_index))

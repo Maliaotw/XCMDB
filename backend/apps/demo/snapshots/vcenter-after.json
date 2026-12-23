@@ -1,0 +1,355 @@
+{
+ "items": [
+  {
+   "fields": {
+    "name": "DC0_C0"
+   },
+   "key": "domain-c28",
+   "kind": "cluster",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "name": "DC0_C1"
+   },
+   "key": "domain-c61",
+   "kind": "cluster",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "name": "（單機主機）"
+   },
+   "key": "standalone",
+   "kind": "cluster",
+   "parent": null,
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "efc5827c-ee19-5d35-84ef-a77d6ea6ee4c",
+    "memory_gb": 4,
+    "name": "DC0_H0",
+    "version": "8.0.2"
+   },
+   "key": "host-21",
+   "kind": "hypervisor",
+   "parent": "standalone",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "ee6d52ba-5777-56bc-9bd5-ce48b35df539",
+    "memory_gb": 4,
+    "name": "DC0_C0_H0",
+    "version": "8.0.2"
+   },
+   "key": "host-37",
+   "kind": "hypervisor",
+   "parent": "domain-c28",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "07877ef3-25b8-5df5-a79d-ca2cd5d350d4",
+    "memory_gb": 4,
+    "name": "DC0_C0_H1",
+    "version": "8.0.2"
+   },
+   "key": "host-47",
+   "kind": "hypervisor",
+   "parent": "domain-c28",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "505095b1-13ac-5a7a-be5e-ef40f9b0d7f7",
+    "memory_gb": 4,
+    "name": "DC0_C0_H2",
+    "version": "8.0.2"
+   },
+   "key": "host-57",
+   "kind": "hypervisor",
+   "parent": "domain-c28",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "2a5f1074-9349-511f-824f-3cf471d87ddc",
+    "memory_gb": 4,
+    "name": "DC0_C1_H0",
+    "version": "8.0.2"
+   },
+   "key": "host-70",
+   "kind": "hypervisor",
+   "parent": "domain-c61",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "3432a150-3e40-5563-9065-2bba7b35fd5d",
+    "memory_gb": 4,
+    "name": "DC0_C1_H1",
+    "version": "8.0.2"
+   },
+   "key": "host-80",
+   "kind": "hypervisor",
+   "parent": "domain-c61",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu_cores": 2,
+    "hardware_uuid": "9de61e67-e830-5d6c-a6cf-7065b2e700a7",
+    "memory_gb": 4,
+    "name": "DC0_C1_H2",
+    "version": "8.0.2"
+   },
+   "key": "host-90",
+   "kind": "hypervisor",
+   "parent": "domain-c61",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "dwh-prod-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "183dcdc6-7a2a-5814-a8d8-6d3707519a34"
+   },
+   "key": "183dcdc6-7a2a-5814-a8d8-6d3707519a34",
+   "kind": "vm",
+   "parent": "host-90",
+   "tags": {
+    "business": "data",
+    "env": "prod",
+    "service": "dwh"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "bastion-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "21f7c188-1515-5e34-b685-57faf04b6988"
+   },
+   "key": "21f7c188-1515-5e34-b685-57faf04b6988",
+   "kind": "vm",
+   "parent": "host-90",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "member-api-prod-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "2d541848-501a-5248-8a3f-b3e6d2a05526"
+   },
+   "key": "2d541848-501a-5248-8a3f-b3e6d2a05526",
+   "kind": "vm",
+   "parent": "host-37",
+   "tags": {
+    "business": "member",
+    "env": "prod",
+    "service": "member-api"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "virt-prod-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "3778685b-ad37-5c8a-8897-34d158fa6239"
+   },
+   "key": "3778685b-ad37-5c8a-8897-34d158fa6239",
+   "kind": "vm",
+   "parent": "host-80",
+   "tags": {
+    "business": "it",
+    "env": "prod",
+    "service": "virt"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "member-admin-stg-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "40788644-405c-5b0d-8afc-8f32d2fa73db"
+   },
+   "key": "40788644-405c-5b0d-8afc-8f32d2fa73db",
+   "kind": "vm",
+   "parent": "host-57",
+   "tags": {
+    "business": "member",
+    "env": "staging",
+    "service": "member-admin"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "report-stg-vm-01",
+    "os": "otherGuest",
+    "power_state": "off",
+    "uuid": "7fd78a89-2ed4-555a-92f6-1834f1ee2e3d"
+   },
+   "key": "7fd78a89-2ed4-555a-92f6-1834f1ee2e3d",
+   "kind": "vm",
+   "parent": "host-70",
+   "tags": {
+    "business": "data",
+    "env": "staging",
+    "service": "report"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "pay-api-prod-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "85ee26d5-4866-5915-82d2-1a55ccc56d99"
+   },
+   "key": "85ee26d5-4866-5915-82d2-1a55ccc56d99",
+   "kind": "vm",
+   "parent": "host-21",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "risk-prod-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "92d04c2b-0142-5fa3-9cd0-fd78cc9971fc"
+   },
+   "key": "92d04c2b-0142-5fa3-9cd0-fd78cc9971fc",
+   "kind": "vm",
+   "parent": "host-57",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "risk"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "DC0_H0_VM1",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "98e152d0-eae2-5372-a08e-7e034d392eff"
+   },
+   "key": "98e152d0-eae2-5372-a08e-7e034d392eff",
+   "kind": "vm",
+   "parent": "host-21",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "pay-api-prod-vm-02",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "a71d042a-ea8b-5232-8daf-ea6758388f38"
+   },
+   "key": "a71d042a-ea8b-5232-8daf-ea6758388f38",
+   "kind": "vm",
+   "parent": "host-21",
+   "tags": {
+    "business": "pay",
+    "env": "prod",
+    "service": "pay-api"
+   }
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "DC0_H0_VM0",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "b170c191-7587-5f8e-9a15-08c6a0a11ca5"
+   },
+   "key": "b170c191-7587-5f8e-9a15-08c6a0a11ca5",
+   "kind": "vm",
+   "parent": "host-21",
+   "tags": {}
+  },
+  {
+   "fields": {
+    "cpu": 1,
+    "disk_gb": 10,
+    "ip": null,
+    "memory_gb": 1,
+    "name": "reco-prod-vm-01",
+    "os": "otherGuest",
+    "power_state": "on",
+    "uuid": "ee58ca36-326d-5e8d-a00e-f3a2892970c4"
+   },
+   "key": "ee58ca36-326d-5e8d-a00e-f3a2892970c4",
+   "kind": "vm",
+   "parent": "host-47",
+   "tags": {
+    "business": "content",
+    "env": "prod",
+    "service": "reco"
+   }
+  }
+ ],
+ "meta": {
+  "full_name": "VMware vCenter Server 6.5.0 build-5973321 (govmomi simulator)",
+  "instance_uuid": "4e79fde8-90df-5c98-96ac-7dbcb4db3ba7",
+  "version": "6.5.0"
+ }
+}
