@@ -43,6 +43,13 @@ def marker(request) -> str:
     return f"xcmdb-request:{request.pk}"
 
 
+def has_marker(annotation: str | None, request) -> bool:
+    """Exact token: request 29 must not match a VM built for request 292."""
+    import re
+
+    return re.search(rf"(?:^|\s){re.escape(marker(request))}(?:\s|$)", annotation or "") is not None
+
+
 class SimProvisioner:
     def __init__(self, request, progress):
         self.request, self.progress = request, progress
@@ -124,7 +131,7 @@ class VSphereProvisioner:
         finally:
             view.Destroy()
         for row in self._props(content, vms, ["name", "config.annotation"]):
-            if row.get("name") == self.request.name and marker(self.request) in (row.get("config.annotation") or ""):
+            if row.get("name") == self.request.name and has_marker(row.get("config.annotation"), self.request):
                 return row["_obj"]
         return None
 

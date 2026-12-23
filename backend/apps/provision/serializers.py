@@ -9,7 +9,7 @@ class VMRequestSerializer(serializers.ModelSerializer):
     os_label = serializers.CharField(source="get_os_display", read_only=True)
     provisioner_label = serializers.CharField(source="get_provisioner_display", read_only=True)
     node_label = serializers.SerializerMethodField()
-    cluster_name = serializers.CharField(source="cluster.__str__", read_only=True)
+    cluster_name = serializers.SerializerMethodField()
     requester_name = serializers.SerializerMethodField()
     approval_status = serializers.CharField(source="approval.status", read_only=True, default=None)
     decided_by_name = serializers.SerializerMethodField()
@@ -68,6 +68,20 @@ class VMRequestSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.CharField())
     def get_node_label(self, obj):
         return obj.node.full_name()
+
+    @extend_schema_field(serializers.CharField())
+    def get_cluster_name(self, obj):
+        """A vCenter that a line's own source brought in stays inside that line."""
+        from apps.collect.visibility import HIDDEN, line_owned_hidden
+
+        request = self.context.get("request")
+        if request is not None:
+            cache = getattr(request, "_xcmdb_hidden_vcenters", None)
+            if cache is None:
+                cache = request._xcmdb_hidden_vcenters = set(line_owned_hidden(request.user, "vcenter"))
+            if obj.cluster.vcenter_id in cache:
+                return HIDDEN
+        return str(obj.cluster)
 
     @extend_schema_field(serializers.CharField())
     def get_requester_name(self, obj):

@@ -140,10 +140,12 @@ def _unique(items: list[Item]) -> list[Item]:
 
 
 class Reconciler:
-    def __init__(self, source: CollectSource, job=None):
+    def __init__(self, source: CollectSource, job=None, snapshot_at=None):
         self.source = source
         self.job = job
         self.now = timezone.now()
+        #: when the upstream was read; rows seen after that (a VM 申請 just registered) aren't "gone"
+        self.snapshot_at = snapshot_at or self.now
         self.stats = {
             "created": 0,
             "updated": 0,
@@ -426,7 +428,8 @@ class Reconciler:
         if touched:
             Resource.objects.filter(pk__in=touched).update(last_seen_at=self.now)
         for ext_id, obj in existing.items():
-            if ext_id not in seen and obj.gone_at is None:
+            newer = obj.last_seen_at is not None and obj.last_seen_at >= self.snapshot_at
+            if ext_id not in seen and obj.gone_at is None and not newer:
                 Resource.objects.filter(pk=obj.pk).update(gone_at=self.now)
                 self._record(obj, kind, ChangeAction.GONE, [])
                 self.stats["gone"] += 1

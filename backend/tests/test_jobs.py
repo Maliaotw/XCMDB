@@ -246,10 +246,16 @@ def test_config_must_not_hold_credentials(world, api):
 def test_admin_can_create_a_source(world, api):
     res = api(world.users.admin).post(
         "/api/v1/collect-sources",
-        {"name": "new-aws", "kind": "aws", "endpoint": "http://moto:5000", "config": {"regions": ["ap-northeast-1"]}},
+        {
+            "name": "new-aws",
+            "kind": "aws",
+            "endpoint": "http://moto:5000",
+            "credential_env": "XCMDB_MOTO",
+            "config": {"regions": ["ap-northeast-1"]},
+        },
         format="json",
     )
-    assert res.status_code == 201
+    assert res.status_code == 201, res.json()
     assert CollectSource.objects.get(name="new-aws").kind == SourceKind.AWS
 
 

@@ -1,5 +1,6 @@
+import django_filters
 from django.contrib.auth import get_user_model
-from django.db.models import Count
+from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, generics, mixins, permissions, viewsets
 from rest_framework.response import Response
@@ -45,13 +46,19 @@ class RoleViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
     - 還有人綁著的角色不能刪。
     """
 
-    queryset = Role.objects.prefetch_related("permissions").annotate(binding_count=Count("bindings"))
+    queryset = Role.objects.prefetch_related("permissions")
     serializer_class = RoleSerializer
     scope_field = None
     view_permission = "rbac.view"
     change_permission = "rbac.change"
     pagination_class = None
     audit_target_type = "role"
+
+    def get_queryset(self):
+        # Count only the bindings the reader can see (a 支付 admin mustn't learn about 會員's).
+        scope = services.scope_for(self.request.user, "rbac.view")
+        visible = Q() if scope.everything else (scope.q("bindings__node") if scope.paths else Q(pk__in=[]))
+        return super().get_queryset().annotate(binding_count=Count("bindings", filter=visible, distinct=True))
 
     def _guard(self, serializer=None, instance=None):
         user = self.request.user
@@ -115,6 +122,18 @@ class RoleViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
         super().perform_destroy(instance)
 
 
+class RoleBindingFilter(django_filters.FilterSet):
+    # Plain numbers: model choice filters validate against the whole table (an existence oracle).
+    user = django_filters.NumberFilter()
+    group = django_filters.NumberFilter()
+    role = django_filters.NumberFilter()
+    node = django_filters.NumberFilter()
+
+    class Meta:
+        model = RoleBinding
+        fields = ["user", "group", "role", "node"]
+
+
 class RoleBindingViewSet(
     ScopedViewSetMixin,
     mixins.ListModelMixin,
@@ -125,13 +144,24 @@ class RoleBindingViewSet(
 ):
     """授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。"""
 
-    queryset = RoleBinding.objects.select_related("user", "group", "role", "node")
+    queryset = RoleBinding.objects.select_related("user", "group", "role", "node").order_by("id")
     serializer_class = RoleBindingSerializer
     view_permission = "rbac.view"
     change_permission = "rbac.change"
     node_fields = ("node",)
-    filterset_fields = ["user", "group", "role", "node"]
+    filterset_class = RoleBindingFilter
     audit_target_type = "rolebinding"
+
+    def _missing(self, role, node):
+        user = self.request.user
+        return [c for c in role.permissions.values_list("code", flat=True) if not services.has_on_node(user, c, node)]
+
+    def perform_destroy(self, instance):
+        # Same rule as granting: you can only take away what you could have handed out.
+        missing = self._missing(instance.role, instance.node)
+        if missing:
+            raise exceptions.PermissionDenied(f"這個授權含有你自己沒有的權限，不能移除：{', '.join(missing)}")
+        super().perform_destroy(instance)
 
     def perform_create(self, serializer):
         node = serializer.validated_data["node"]
@@ -140,9 +170,7 @@ class RoleBindingViewSet(
         if not services.has_on_node(user, self.change_permission, node):
             raise exceptions.PermissionDenied("你不能在這個節點授權")
         # No privilege escalation: you can only hand out what you hold on that node.
-        missing = [
-            c for c in role.permissions.values_list("code", flat=True) if not services.has_on_node(user, c, node)
-        ]
+        missing = self._missing(role, node)
         if missing:
             raise exceptions.PermissionDenied(f"你自己沒有這些權限，不能授予別人：{', '.join(missing)}")
         self.audited_save(serializer)

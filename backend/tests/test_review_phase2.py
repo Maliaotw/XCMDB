@@ -57,7 +57,10 @@ def test_line_admin_cannot_set_endpoint_or_credentials(world, api, pay_admin):
         client.post("/api/v1/collect-sources", body | {"endpoint": "http://evil.example"}, format="json").status_code
         == 403
     )
+    # A cloud source without credentials would run on the worker's own credentials: refused (phase-3 review).
     res = client.post("/api/v1/collect-sources", body, format="json")
+    assert res.status_code == 400 and "credential_env" in res.json()["errors"], res.json()
+    res = client.post("/api/v1/collect-sources", body | {"kind": "redfish"}, format="json")
     assert res.status_code == 201, res.json()
     src_id = res.json()["id"]
     assert (

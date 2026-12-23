@@ -23,11 +23,8 @@ test('ops requests a VM, admin approves it, it is built and lands in 支付 with
   const dialog = page.getByRole('dialog', { name: '申請 VM' })
   await dialog.getByTestId('vmr-cluster').click()
   // The vcsim cluster (collected by the 採集 journey) builds for real; any other cluster is simulated.
-  const options = page.locator('.el-select-dropdown__item:visible')
-  await expect(options.first()).toBeVisible()
-  const vcsim = options.filter({ hasText: 'DC0_C0' })
-  const onVcsim = (await vcsim.count()) > 0
-  await (onVcsim ? vcsim.first() : options.first()).click()
+  // verify.sh collects vcsim before the browser journeys, so its cluster is always there.
+  await page.locator('.el-select-dropdown__item:visible', { hasText: 'DC0_C0' }).first().click()
   await dialog.getByTestId('vmr-name').fill(name)
   await evidence(page, 'vmr-form')
   await dialog.getByTestId('vmr-submit').click()
@@ -55,7 +52,7 @@ test('ops requests a VM, admin approves it, it is built and lands in 支付 with
   await page.getByTestId('vm-requests').locator('.el-table__row', { hasText: name }).click()
   await expect(detail.getByTestId('vmr-status')).toHaveText('完成', { timeout: 60_000 })
   await expect(detail.getByTestId('vmr-log')).toContainText('完成：VM UUID')
-  if (onVcsim) await expect(detail).toContainText('vCenter（本機是 vcsim）')
+  await expect(detail).toContainText('vCenter（本機是 vcsim）')
   await evidence(page, 'vmr-done')
   await detail.getByTestId('vmr-vm-link').click()
   await expect(page.getByTestId('resource-detail')).toContainText(name)

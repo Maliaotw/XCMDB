@@ -12,6 +12,9 @@ from . import services
 from .models import RequestStatus, VMRequest
 from .serializers import VMRequestDetailSerializer, VMRequestSerializer
 
+#: what a requester may change on a draft (never status, approval, attempts…)
+EDITABLE = {"node", "cluster", "name", "cpu", "memory_gb", "disk_gb", "network", "os", "reason"}
+
 
 class VMRequestFilter(django_filters.FilterSet):
     status = django_filters.MultipleChoiceFilter(choices=RequestStatus.choices)
@@ -70,7 +73,7 @@ class VMRequestViewSet(
                 return self.audited_save(serializer, **kwargs)
         except IntegrityError as exc:
             if "uniq_open_vm_request_name" in str(exc):
-                raise Conflict("這個叢集已經有同名、還沒結束的 VM 申請") from exc
+                raise Conflict("這個環境在這個叢集已經有同名、還沒結束的 VM 申請") from exc
             raise
 
     def perform_create(self, serializer):
@@ -78,13 +81,42 @@ class VMRequestViewSet(
         self._save(serializer, requester=self.request.user)
 
     def perform_update(self, serializer):
-        req = serializer.instance
-        if req.requester_id != self.request.user.pk:
-            raise exceptions.PermissionDenied("只有申請人能改這張申請")
-        if req.status != RequestStatus.DRAFT:
-            raise Conflict(f"申請已經是「{req.get_status_display()}」，不能再改；要改請撤回後重送")
-        self._check_target(serializer)
-        self._save(serializer)
+        from apps.audit import services as audit
+
+        with transaction.atomic():
+            req = VMRequest.objects.select_for_update().get(pk=serializer.instance.pk)
+            if req.requester_id != self.request.user.pk:
+                raise exceptions.PermissionDenied("只有申請人能改這張申請")
+            if req.status != RequestStatus.DRAFT:
+                raise Conflict(f"申請已經是「{req.get_status_display()}」，不能再改；要改請撤回後重送")
+            serializer.instance = req
+            self._check_target(serializer)
+            before = audit.snapshot(req)
+            # Write only the form's fields, and only while it is still a draft: a submit/approve that
+            # raced this edit must never be overwritten by a save of the whole (stale) row.
+            fields = {k: v for k, v in serializer.validated_data.items() if k in EDITABLE}
+            try:
+                with transaction.atomic():
+                    moved = VMRequest.objects.filter(pk=req.pk, status=RequestStatus.DRAFT).update(**fields)
+            except IntegrityError as exc:
+                if "uniq_open_vm_request_name" in str(exc):
+                    raise Conflict("這個環境在這個叢集已經有同名、還沒結束的 VM 申請") from exc
+                raise
+            if not moved:
+                raise Conflict("申請已經不是草稿，不能再改")
+            req.refresh_from_db()
+            serializer.instance = req
+            changes = audit.diff(before, audit.snapshot(req))
+            if changes:
+                audit.record(
+                    self.request,
+                    audit.AuditAction.UPDATE,
+                    target_type="vmrequest",
+                    target_id=req.pk,
+                    target_name=str(req),
+                    node=req.node,
+                    changes=changes,
+                )
 
     def _reply(self, req):
         return Response(

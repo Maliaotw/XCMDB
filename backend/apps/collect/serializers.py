@@ -62,11 +62,23 @@ class CollectSourceSerializer(serializers.ModelSerializer):
         from apps.rbac.services import has_on_node
 
         request = self.context.get("request")
-        if request is None or has_on_node(request.user, "collect.change", None):
-            return attrs
-        for field in ("endpoint", "credential_env"):
-            if field in attrs and attrs[field] != getattr(self.instance, field, ""):
-                raise PermissionDenied("位址和憑證只有平台管理員（綁在公司節點）能設定")
+        if request is not None and not has_on_node(request.user, "collect.change", None):
+            for field in ("endpoint", "credential_env"):
+                if field in attrs and attrs[field] != getattr(self.instance, field, ""):
+                    raise PermissionDenied("位址和憑證只有平台管理員（綁在公司節點）能設定")
+            if self.instance is not None and self.instance.credential_env:
+                # How the platform's credentials are sent (protocol, TLS checks) is a platform decision too.
+                if "kind" in attrs and attrs["kind"] != self.instance.kind:
+                    raise PermissionDenied("這個來源用平台的憑證，類型只有平台管理員能改")
+                if "config" in attrs:
+                    old, new = self.instance.config or {}, attrs["config"] or {}
+                    if any(old.get(k) != new.get(k) for k in ("verify_tls", "timeout")):
+                        raise PermissionDenied("這個來源用平台的憑證，TLS 與逾時設定只有平台管理員能改")
+        kind = attrs.get("kind", getattr(self.instance, "kind", None))
+        cred = attrs.get("credential_env", getattr(self.instance, "credential_env", ""))
+        if kind in ("aws", "aliyun") and not cred:
+            # Without it, the cloud SDKs fall back to whatever credentials the worker happens to have.
+            raise serializers.ValidationError({"credential_env": "雲端來源一定要指定憑證環境變數前綴"})
         return attrs
 
     def validate_config(self, value):

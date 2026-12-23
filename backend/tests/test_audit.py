@@ -99,8 +99,12 @@ def test_a_line_name_the_reader_cant_see_is_redacted(world, api, django_user_mod
     api(world.users.admin).patch(f"/api/v1/resources/{world.pay_srv.pk}", {"node": world.member_prod.pk})
     pay_auditor = django_user_model.objects.create_user("pay_auditor", password=PASSWORD)
     RoleBinding.objects.create(user=pay_auditor, role=Role.objects.get(code="viewer"), node=world.pay)
-    # the row is filed under the new line (會員), so the 支付 auditor doesn't get it at all…
-    assert rows(api(pay_auditor).get("/api/v1/audit-logs")) == []
+    # the 支付 auditor still sees who moved it out, but not where it went…
+    (row,) = rows(api(pay_auditor).get("/api/v1/audit-logs"))
+    assert row["actor_name"] == "admin"
+    node = next(c for c in row["changes"] if c["field"] == "node")
+    assert node["old"].endswith("prod") and node["new"] == "（範圍外）"
+    assert api(pay_auditor).get(f"/api/v1/audit-logs/{row['id']}").status_code == 200
     # …and a 會員 auditor sees it with the old 支付 name hidden
     member_auditor = django_user_model.objects.create_user("member_auditor", password=PASSWORD)
     RoleBinding.objects.create(user=member_auditor, role=Role.objects.get(code="viewer"), node=world.member)

@@ -48,6 +48,8 @@ class AuditLog(models.Model):
     #: 業務線 the target belonged to at the time ("" = platform-level: only a 公司-node binding sees it)
     node_path = models.CharField("業務線路徑", max_length=255, blank=True, db_index=True)
     node_name = models.CharField("業務線", max_length=255, blank=True)
+    #: the line it was moved out of, if this change moved it: that line can still read the row
+    prev_node_path = models.CharField("移出的業務線路徑", max_length=255, blank=True, db_index=True)
     #: [{"field", "label", "old", "new", "node_id"?}]
     changes = models.JSONField("欄位差異", default=list, blank=True)
     ip = models.GenericIPAddressField("來源 IP", null=True, blank=True)

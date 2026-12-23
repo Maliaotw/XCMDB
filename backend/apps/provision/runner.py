@@ -7,10 +7,11 @@ Same shape as the collect runner: the row is the state, the Celery message only 
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import F, Value
 from django.db.models.functions import Concat
 from django.utils import timezone
@@ -49,9 +50,20 @@ def _claim(pk: int) -> VMRequest | None:
         if req is None or req.status != S.PROVISIONING or req.running:
             return None  # already done, failed, or another worker has it
         if req.attempts >= req.max_attempts:
-            req.status, req.finished_at = S.FAILED, timezone.now()
-            req.log += line(f"已佈建 {req.attempts} 次，不再重試")
-            req.save(update_fields=["status", "finished_at", "log"])
+            reason = f"已佈建 {req.attempts} 次都沒有完成（worker 中斷或逾時），不再重試"
+            req.status, req.finished_at, req.error = S.FAILED, timezone.now(), reason
+            req.log += line(reason)
+            req.save(update_fields=["status", "finished_at", "error", "log"])
+            audit.record(
+                None,
+                audit.AuditAction.PROVISION_FAILED,
+                system=True,
+                target_type="vmrequest",
+                target_id=req.pk,
+                target_name=str(req),
+                node=req.node,
+                changes=[{"field": "error", "label": "失敗原因", "old": None, "new": reason}],
+            )
             return None
         req.running = True
         req.attempts += 1
@@ -66,11 +78,41 @@ def _mine(req: VMRequest):
     return VMRequest.objects.filter(pk=req.pk, status=S.PROVISIONING, running=True, attempts=req.attempts)
 
 
+class _Heartbeat(threading.Thread):
+    """Beats from its own thread and DB connection while `build()` blocks (a slow CreateVM must not
+    look like a dead worker to the reaper)."""
+
+    def __init__(self, req: VMRequest):
+        super().__init__(daemon=True, name=f"heartbeat-vmrequest-{req.pk}")
+        self.req = req
+        self.interval = max(1.0, settings.COLLECT_STALE_SECONDS / 4)
+        self.stopped = threading.Event()
+
+    def run(self):
+        try:
+            while not self.stopped.wait(self.interval):
+                _mine(self.req).update(heartbeat_at=timezone.now())
+        finally:
+            connection.close()
+
+    def stop(self):
+        self.stopped.set()
+        self.join(timeout=5)
+
+
 def run(pk: int) -> None:
     req = _claim(pk)
     if req is None:
         return
+    heartbeat = _Heartbeat(req)
+    heartbeat.start()
+    try:
+        _run(req)
+    finally:
+        heartbeat.stop()
 
+
+def _run(req: VMRequest) -> None:
     def progress(message: str) -> None:
         _mine(req).update(log=Concat(F("log"), Value(line(message))), heartbeat_at=timezone.now())
 

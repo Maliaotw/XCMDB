@@ -13,7 +13,7 @@ BACKEND = Path(__file__).resolve().parent.parent
 def test_seed_demo_builds_the_qingshi_company_and_is_idempotent(capsys):
     call_command("seed_demo")
     total = Resource.objects.count()
-    assert total == 592
+    assert total == 593  # incl. the VM built by the seeded 完成 VM 申請
     unassigned = Resource.objects.filter(node=None).count()
     assert 0.05 < unassigned / total < 0.12
     call_command("seed_demo")

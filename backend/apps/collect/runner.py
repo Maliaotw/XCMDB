@@ -185,11 +185,12 @@ def run_job(job_id: int) -> None:
             progress(5 + i * 10 // max(delay, 1), "等待（測試用延遲）")
             time.sleep(1)
         collector = get_collector(source.kind)(source, Credentials.from_env(source.credential_env), progress)
+        snapshot_at = timezone.now()
         snap = collector.collect()
         counts = "、".join(f"{ITEM_LABEL.get(k, k)} {v}" for k, v in snap.counts().items()) or "沒有資料"
         append_log(job.pk, f"採集完成：{counts}")
         progress(90, "對帳")
-        stats = Reconciler(source, job).apply(snap)
+        stats = Reconciler(source, job, snapshot_at=snapshot_at).apply(snap)
         summary = "、".join(f"{STAT_LABEL.get(k, k)} {v}" for k, v in stats.items())
         _finish(job, JobStatus.SUCCEEDED, f"對帳完成：{summary}", progress=100, stats=stats)
     except Cancelled:

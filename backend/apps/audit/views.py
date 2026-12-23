@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from apps.collect.models import ChangeRecord
 from apps.collect.serializers import ChangeRecordSerializer
 from apps.rbac import services
-from apps.rbac.drf import ScopedViewSetMixin
+from apps.rbac.drf import ScopedPermission, ScopedViewSetMixin
 
 from .models import AuditAction, AuditLog
 from .serializers import AuditLogSerializer, TimelineSerializer, redact_changes
@@ -37,7 +37,8 @@ class _PathNode:
 
 def audit_queryset(user):
     """Rows whose 業務線 (at the time) is in the reader's audit.view scope; platform rows only from 公司."""
-    return AuditLog.objects.filter(services.scope_for(user, "audit.view").q_path("node_path"))
+    scope = services.scope_for(user, "audit.view")
+    return AuditLog.objects.filter(scope.q_path("node_path") | scope.q_path("prev_node_path"))
 
 
 class AuditLogViewSet(ScopedViewSetMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -51,6 +52,14 @@ class AuditLogViewSet(ScopedViewSetMixin, mixins.ListModelMixin, mixins.Retrieve
 
     def scope_node_of(self, obj):
         return _PathNode(obj.node_path) if obj.node_path else None
+
+    def check_object_permissions(self, request, obj):
+        # get_queryset already applied the scope (node_path or prev_node_path); don't re-check one path.
+        for permission in self.get_permissions():
+            if not isinstance(permission, ScopedPermission) and not permission.has_object_permission(
+                request, self, obj
+            ):
+                self.permission_denied(request)
 
     def get_queryset(self):
         return audit_queryset(self.request.user)
@@ -128,16 +137,23 @@ class TimelineView(APIView):
         except ValueError as exc:
             raise exceptions.ValidationError({"limit": "要是數字"}) from exc
         cursor = _cursor(p.get("before"))
+        ints = {}
+        for key in ("resource", "actor"):
+            if p.get(key):
+                try:
+                    ints[key] = int(p[key])
+                except ValueError as exc:
+                    raise exceptions.ValidationError({key: "要是數字"}) from exc
         types = set((p.get("types") or "audit,change").split(","))
         user = request.user
         items = []
 
         if "audit" in types and services.has_any(user, "audit.view"):
             qs = audit_queryset(user).filter(_older_than(cursor, RANK["audit"]))
-            if p.get("resource"):
-                qs = qs.filter(target_id=str(int(p["resource"])), target_type__in=_resource_types())
-            if p.get("actor"):
-                qs = qs.filter(actor_id=int(p["actor"]))
+            if "resource" in ints:
+                qs = qs.filter(target_id=str(ints["resource"]), target_type__in=_resource_types())
+            if "actor" in ints:
+                qs = qs.filter(actor_id=ints["actor"])
             if p.get("q"):
                 qs = qs.filter(target_name__icontains=p["q"])
             for row in qs.order_by("-created_at", "-id")[:limit]:
@@ -157,12 +173,12 @@ class TimelineView(APIView):
                     }
                 )
 
-        if "change" in types and not p.get("actor") and services.has_any(user, "resource.view"):
+        if "change" in types and "actor" not in ints and services.has_any(user, "resource.view"):
             qs = services.scoped(
                 ChangeRecord.objects.select_related("source"), user, "resource.view", "resource__node"
             ).filter(_older_than(cursor, RANK["change"]))
-            if p.get("resource"):
-                qs = qs.filter(resource_id=int(p["resource"]))
+            if "resource" in ints:
+                qs = qs.filter(resource_id=ints["resource"])
             if p.get("q"):
                 qs = qs.filter(resource_name__icontains=p["q"])
             rows = list(qs.order_by("-created_at", "-id")[:limit])

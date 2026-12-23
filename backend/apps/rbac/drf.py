@@ -103,6 +103,10 @@ class ScopedViewSetMixin:
             raise exceptions.PermissionDenied(f"你不能把資源指派到「{target}」")
 
     def perform_create(self, serializer):
+        if self.scope_field is None and not services.has_on_node(self.request.user, self.change_permission, None):
+            # Platform-level objects (機房、機櫃…) belong to everyone: creating one, like changing one,
+            # needs the permission on the 公司 node.
+            raise exceptions.PermissionDenied("平台層級的資料只有綁在公司節點的人能新增")
         field = self.scope_field
         if field and "__" not in field and field not in serializer.validated_data:
             serializer.validated_data[field] = None
@@ -125,6 +129,7 @@ class ScopedViewSetMixin:
 
         instance = serializer.instance
         before = audit.snapshot(instance) if instance is not None else None
+        old_node = self.scope_node_of(instance) if instance is not None else None
         obj = serializer.save(**kwargs)
         after = audit.snapshot(obj)
         if before is None:
@@ -139,6 +144,7 @@ class ScopedViewSetMixin:
             )
         else:
             changes = audit.diff(before, after)
+            new_node = self.scope_node_of(obj)
             if changes:
                 audit.record(
                     self.request,
@@ -146,7 +152,9 @@ class ScopedViewSetMixin:
                     target_type=self.audit_type(obj),
                     target_id=obj.pk,
                     target_name=str(obj),
-                    node=self.scope_node_of(obj),
+                    node=new_node,
+                    # Moved out of a line: that line still sees who moved it (and not where to).
+                    prev_node=old_node if getattr(old_node, "pk", None) != getattr(new_node, "pk", None) else None,
                     changes=changes,
                 )
         return obj

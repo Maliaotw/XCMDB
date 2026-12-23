@@ -78,6 +78,9 @@ class AwsProvider:
         from botocore.config import Config
 
         self.endpoint = source.endpoint or None
+        if not (credentials.access_key_id and credentials.access_key_secret):
+            # Never let boto3 fall back to the worker's own env / ~/.aws / instance role.
+            raise ConfigError("沒有 AWS 憑證：請在來源設定憑證環境變數前綴，並在 worker 設好對應的環境變數")
         self.session = boto3.session.Session(
             aws_access_key_id=credentials.access_key_id or None,
             aws_secret_access_key=credentials.access_key_secret or None,

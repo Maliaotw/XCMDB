@@ -125,12 +125,14 @@ class VMRequest(models.Model):
         verbose_name_plural = "VM 申請"
         ordering = ["-created_at", "-id"]
         constraints = [
-            # Two open requests can't ask for the same VM name in the same cluster.
+            # Two open requests can't ask for the same VM name in the same cluster and environment.
+            # (Per environment, not per cluster: a cluster-wide check would let another line probe
+            # names it can't see. vCenter itself still refuses a duplicate name at build time.)
             models.UniqueConstraint(
-                fields=["cluster", "name"],
+                fields=["cluster", "node", "name"],
                 condition=Q(status__in=OPEN_STATUSES),
                 name="uniq_open_vm_request_name",
-                violation_error_message="這個叢集已經有同名的申請",
+                violation_error_message="這個環境在這個叢集已經有同名的申請",
             ),
             models.CheckConstraint(
                 condition=Q(status__in=(RequestStatus.DRAFT, RequestStatus.WITHDRAWN)) | Q(submitted_at__isnull=False),

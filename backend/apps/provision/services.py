@@ -106,7 +106,16 @@ def retry(req: VMRequest, user, request=None) -> VMRequest:
         raise exceptions.PermissionDenied("重試佈建要有這個業務線的審批權限")
     with transaction.atomic():
         who = user.display_name or user.username
-        if not move(req, S.PROVISIONING, frm=(S.FAILED,), message=f"{who} 要求重試", attempts=0, error=""):
+        # `attempts` only ever grows: it fences stale workers, so a retry adds budget instead of resetting it.
+        if not move(
+            req,
+            S.PROVISIONING,
+            frm=(S.FAILED,),
+            message=f"{who} 要求重試",
+            max_attempts=F("attempts") + 3,
+            error="",
+            finished_at=None,
+        ):
             raise Conflict("只有失敗的申請能重試")
         from .runner import enqueue
 

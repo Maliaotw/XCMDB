@@ -26,7 +26,15 @@ class RedfishCollector:
         self.timeout = float(source.config.get("timeout", 15))
 
     def _get(self, path: str) -> dict:
-        url = path if path.startswith("http") else f"{self.base}{path}"
+        from urllib.parse import urlparse
+
+        # Only follow links on the BMC itself: the session carries its Basic-auth credentials.
+        if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
+            if not (isinstance(path, str) and urlparse(path).netloc == urlparse(self.base).netloc and "@" not in path):
+                raise CollectError("Redfish 回應裡有指到別台主機的連結，為了不把帳密送出去，停止採集")
+            url = path
+        else:
+            url = f"{self.base}{path}"
         try:
             res = self.http.get(url, timeout=self.timeout)
         except requests.RequestException as exc:
