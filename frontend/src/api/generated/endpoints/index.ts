@@ -1,4 +1,6 @@
+export * from './approvals/approvals';
 export * from './attribution-rules/attribution-rules';
+export * from './audit-logs/audit-logs';
 export * from './auth/auth';
 export * from './business-nodes/business-nodes';
 export * from './changes/changes';
@@ -18,6 +20,8 @@ export * from './racks/racks';
 export * from './resources/resources';
 export * from './role-bindings/role-bindings';
 export * from './roles/roles';
+export * from './timeline/timeline';
 export * from './users/users';
 export * from './vcenters/vcenters';
+export * from './vm-requests/vm-requests';
 export * from './vms/vms';

@@ -27,6 +27,7 @@ class Client:
         self.jar = CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.token: str | None = None
+        self.scheme = "Bearer"  # "Token" for an API token
         self.log = log
 
     def call(self, method: str, path: str, body=None, *, raw: str | None = None, ctype="application/json", cookie=None):
@@ -35,7 +36,7 @@ class Client:
         if data is not None:
             req.add_header("Content-Type", ctype)
         if self.token:
-            req.add_header("Authorization", f"Bearer {self.token}")
+            req.add_header("Authorization", f"{self.scheme} {self.token}")
         if cookie:
             req.add_header("Cookie", cookie)
         try:
@@ -105,8 +106,8 @@ def main() -> int:
     # scope-dashboard
     _, _, a = admin.call("GET", "/api/v1/dashboard/summary")
     _, _, o = ops.call("GET", "/api/v1/dashboard/summary")
-    expect(a["total"] == 592 and a["unassigned"] == 54, "admin dashboard: 592 resources, 54 unassigned", a["total"], a["unassigned"])
-    expect(o["total"] == 146 and o["unassigned"] is None and [x["name"] for x in o["by_line"]] == ["支付"],
+    expect(a["total"] == 593 and a["unassigned"] == 54, "admin dashboard: 593 resources, 54 unassigned", a["total"], a["unassigned"])
+    expect(o["total"] == 147 and o["unassigned"] is None and [x["name"] for x in o["by_line"]] == ["支付"],
            "ops dashboard: only 支付, no unassigned", o["total"], o["unassigned"], o["by_line"])
 
     # scope-tree

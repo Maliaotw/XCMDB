@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase2
+ * OpenAPI spec version: 2.0.0-phase3
  */
 
 export interface Role {
@@ -16,6 +16,7 @@ export interface Role {
   /** @maxLength 64 */
   name: string;
   description?: string;
-  builtin?: boolean;
-  readonly permissions: readonly string[];
+  readonly builtin: boolean;
+  permissions: string[];
+  readonly binding_count: number;
 }

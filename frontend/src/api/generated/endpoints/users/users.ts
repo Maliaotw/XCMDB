@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase2
+ * OpenAPI spec version: 2.0.0-phase3
  */
 import {
   useQuery
@@ -18,6 +18,7 @@ import type {
 } from '@tanstack/vue-query';
 
 import {
+  computed,
   toValue,
   unref
 } from 'vue';
@@ -26,6 +27,7 @@ import type {
 } from 'vue';
 
 import type {
+  EffectivePermissions,
   UserBrief,
   UsersListParams
 } from '../../model';
@@ -102,6 +104,82 @@ export function useUsersList<TData = Awaited<ReturnType<typeof usersList>>, TErr
   const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof usersList>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersList>>, TError> };
 
   query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, Awaited<ReturnType<typeof usersList>>, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * 某個使用者的有效權限：每個權限碼涵蓋哪些業務線，以及來自哪些授權.
+ *
+ * 只顯示和你自己 `rbac.view` 範圍重疊的部分：管支付的人看不到同事在會員線有什麼權限。
+ * @summary 使用者的有效權限（照你的範圍裁切）
+ */
+export const usersPermissions = (
+    id: MaybeRefOrGetter<number>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return http<EffectivePermissions>(
+      {url: `/api/v1/users/${id}/permissions`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getUsersPermissionsQueryKey = (id: MaybeRefOrGetter<number>,) => {
+    const queryKey = [
+    'api','v1','users',id,'permissions'
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersPermissions>>, ErrorType<unknown>>;
+    }
+
+
+export const getUsersPermissionsQueryOptions = <TData = Awaited<ReturnType<typeof usersPermissions>>, TError = ErrorType<unknown>>(id: MaybeRefOrGetter<number>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersPermissions>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  getUsersPermissionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersPermissions>>> = ({ signal }) => usersPermissions(id, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(id) !== null && toValue(id) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersPermissions>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersPermissions>>, TError> }
+}
+
+export type UsersPermissionsQueryResult = NonNullable<Awaited<ReturnType<typeof usersPermissions>>>
+export type UsersPermissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * 某個使用者的有效權限：每個權限碼涵蓋哪些業務線，以及來自哪些授權.
+ *
+ * 只顯示和你自己 `rbac.view` 範圍重疊的部分：管支付的人看不到同事在會員線有什麼權限。
+ * @summary 使用者的有效權限（照你的範圍裁切）
+ */
+export function useUsersPermissions<TData = Awaited<ReturnType<typeof usersPermissions>>, TError = ErrorType<unknown>>(
+ id: MaybeRefOrGetter<number>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersPermissions>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersPermissions>>, TError> } {
+
+  const queryOptions = getUsersPermissionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof usersPermissions>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersPermissions>>, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, Awaited<ReturnType<typeof usersPermissions>>, TError>;
 
   return query;
 }

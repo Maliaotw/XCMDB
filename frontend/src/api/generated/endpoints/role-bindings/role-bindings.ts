@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase2
+ * OpenAPI spec version: 2.0.0-phase3
  */
 import {
   useMutation,
@@ -46,12 +46,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
+ * 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。
  */
 export const roleBindingsList = (
     params?: MaybeRefOrGetter<RoleBindingsListParams>,
@@ -99,14 +94,7 @@ export type RoleBindingsListQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type RoleBindingsListQueryError = ErrorType<unknown>
 
 
-/**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
- */
+/** 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。 */
 export function useRoleBindingsList<TData = Awaited<ReturnType<typeof roleBindingsList>>, TError = ErrorType<unknown>>(
  params?: MaybeRefOrGetter<RoleBindingsListParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleBindingsList>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -127,12 +115,7 @@ export function useRoleBindingsList<TData = Awaited<ReturnType<typeof roleBindin
 
 
 /**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
+ * 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。
  */
 export const roleBindingsCreate = (
     roleBindingRequest: MaybeRefOrGetter<RoleBindingRequest>,
@@ -185,14 +168,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RoleBindingsCreateMutationError = ErrorType<unknown>
     export type RoleBindingsCreateMutationVariables = {data: BodyType<RoleBindingRequest>}
 
-    /**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
- */
+    /** 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。 */
 export const useRoleBindingsCreate = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleBindingsCreate>>, TError,RoleBindingsCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationReturnType<
@@ -204,12 +180,7 @@ export const useRoleBindingsCreate = <TError = ErrorType<unknown>,
       return useMutation(getRoleBindingsCreateMutationOptions(options), queryClient);
     }
     /**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
+ * 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。
  */
 export const roleBindingsRetrieve = (
     id: MaybeRefOrGetter<number>,
@@ -256,14 +227,7 @@ export type RoleBindingsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typ
 export type RoleBindingsRetrieveQueryError = ErrorType<unknown>
 
 
-/**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
- */
+/** 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。 */
 export function useRoleBindingsRetrieve<TData = Awaited<ReturnType<typeof roleBindingsRetrieve>>, TError = ErrorType<unknown>>(
  id: MaybeRefOrGetter<number>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleBindingsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -284,12 +248,7 @@ export function useRoleBindingsRetrieve<TData = Awaited<ReturnType<typeof roleBi
 
 
 /**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
+ * 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。
  */
 export const roleBindingsDestroy = (
     id: MaybeRefOrGetter<number>,
@@ -340,14 +299,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RoleBindingsDestroyMutationError = ErrorType<unknown>
     export type RoleBindingsDestroyMutationVariables = {id: number}
 
-    /**
- * - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
- *   platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
- *   needs it on the root node.
- * - `view_permission` filters every queryset, so list/detail never leak rows.
- * - `change_permission` / `delete_permission` are checked on the object and on the target
- *   node of a create/update.
- */
+    /** 授權：使用者（或群組）× 角色 × 業務線節點. 只能在你有 `rbac.change` 的節點授權，而且只能授出你自己在那裡有的權限。 */
 export const useRoleBindingsDestroy = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleBindingsDestroy>>, TError,RoleBindingsDestroyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient): UseMutationReturnType<

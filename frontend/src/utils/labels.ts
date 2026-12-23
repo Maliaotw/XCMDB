@@ -146,3 +146,75 @@ export function fmtTime(value: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
+
+// --- 第三期：VM 申請、審批、稽核 --------------------------------------------------------------------
+type Tag = 'success' | 'info' | 'warning' | 'danger' | 'primary'
+
+export const VM_REQUEST_STATUS_TAG: Record<string, Tag> = {
+  draft: 'info',
+  pending: 'warning',
+  provisioning: 'primary',
+  done: 'success',
+  failed: 'danger',
+  rejected: 'danger',
+  withdrawn: 'info',
+}
+
+/** 申請單的進度條：每個狀態落在第幾步（0 草稿、1 待核准、2 佈建中、3 完成） */
+export const VM_REQUEST_STEP: Record<string, number> = {
+  draft: 0,
+  pending: 1,
+  rejected: 1,
+  withdrawn: 1,
+  provisioning: 2,
+  failed: 2,
+  done: 4,
+}
+
+export const APPROVAL_STATUS_TAG: Record<string, Tag> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  withdrawn: 'info',
+}
+
+export const GUEST_OS_OPTIONS = [
+  { value: 'ubuntu-24.04', label: 'Ubuntu 24.04' },
+  { value: 'rocky-9', label: 'Rocky Linux 9' },
+  { value: 'debian-12', label: 'Debian 12' },
+  { value: 'windows-2022', label: 'Windows Server 2022' },
+]
+
+export const AUDIT_ACTION_TAG: Record<string, Tag> = {
+  create: 'success',
+  update: 'primary',
+  delete: 'danger',
+  login: 'info',
+  login_failed: 'warning',
+  approve: 'success',
+  reject: 'danger',
+  provision: 'success',
+  provision_failed: 'danger',
+}
+
+export const TARGET_TYPE_LABEL: Record<string, string> = {
+  resource: '資源',
+  device: '實體設備',
+  virtualmachine: 'VM',
+  vm: 'VM',
+  server: '伺服器',
+  cloud_instance: '雲主機',
+  cloud_database: '雲資料庫',
+  businessnode: '業務線節點',
+  idc: '機房',
+  rack: '機櫃',
+  role: '角色',
+  rolebinding: '授權',
+  vmrequest: 'VM 申請',
+  approval: '審批',
+  apitoken: 'API Token',
+  user: '帳號',
+  collectsource: '採集來源',
+  job: '採集任務',
+  attributionrule: '歸屬規則',
+}

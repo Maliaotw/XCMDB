@@ -4,7 +4,7 @@ The maintained source for what "works" means, from the user's side. Read this, t
 
 ## Baseline
 
-- Stack from `scripts/verify.sh launch` at `http://localhost:18080`, fresh database, seed `青石網路`: 592 resources, 54 未歸屬, 5 lines, 3 IDC, 12 racks.
+- Stack from `scripts/verify.sh launch` at `http://localhost:18080`, fresh database, seed `青石網路`: 593 resources (incl. one VM built by a seeded VM 申請), 54 未歸屬, 5 lines, 3 IDC, 12 racks.
 - Four collect sources, one per simulator (vcsim, Redfish mockup, moto, 模擬阿里雲), all platform-level; `sim-setup` has tagged and renamed things in moto and vcsim.
 - Users (password `xcmdb-demo`): `admin` = admin @ company, `ops` = ops @ 支付, `viewer` = viewer @ company.
 - Restore what you change: reassignments go back, racked test devices are deleted by admin.

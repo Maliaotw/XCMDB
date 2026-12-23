@@ -3,31 +3,43 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase2
+ * OpenAPI spec version: 2.0.0-phase3
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
 
 import {
+  toValue,
   unref
+} from 'vue';
+import type {
+  MaybeRefOrGetter
 } from 'vue';
 
 import type {
+  ApiToken,
+  ApiTokenCreated,
+  ApiTokenCreatedRequest,
   Me,
+  MeTokensListParams,
   MyPermissions
 } from '../../model';
 
 import { http } from '../../../http';
-import type { ErrorType } from '../../../http';
+import type { ErrorType , BodyType } from '../../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -170,3 +182,208 @@ export function useMePermissions<TData = Awaited<ReturnType<typeof mePermissions
 
 
 
+/**
+ * 我的 API Token. 明文只在建立時回傳一次；之後只看得到前綴。
+ * @summary 我的 API Token
+ */
+export const meTokensList = (
+    params?: MaybeRefOrGetter<MeTokensListParams>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      params = toValue(params);
+
+      return http<ApiToken[]>(
+      {url: `/api/v1/me/tokens`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getMeTokensListQueryKey = (params?: MaybeRefOrGetter<MeTokensListParams>,) => {
+    const queryKey = [
+    'api','v1','me','tokens', ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof meTokensList>>, ErrorType<unknown>>;
+    }
+
+
+export const getMeTokensListQueryOptions = <TData = Awaited<ReturnType<typeof meTokensList>>, TError = ErrorType<unknown>>(params?: MaybeRefOrGetter<MeTokensListParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof meTokensList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  getMeTokensListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof meTokensList>>> = ({ signal }) => meTokensList(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof meTokensList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof meTokensList>>, TError> }
+}
+
+export type MeTokensListQueryResult = NonNullable<Awaited<ReturnType<typeof meTokensList>>>
+export type MeTokensListQueryError = ErrorType<unknown>
+
+
+/**
+ * 我的 API Token. 明文只在建立時回傳一次；之後只看得到前綴。
+ * @summary 我的 API Token
+ */
+export function useMeTokensList<TData = Awaited<ReturnType<typeof meTokensList>>, TError = ErrorType<unknown>>(
+ params?: MaybeRefOrGetter<MeTokensListParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof meTokensList>>, TError, TData>>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof meTokensList>>, TError> } {
+
+  const queryOptions = getMeTokensListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions as UseQueryOptions<Awaited<ReturnType<typeof meTokensList>>, TError, TData>, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof meTokensList>>, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, Awaited<ReturnType<typeof meTokensList>>, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * 我的 API Token. 明文只在建立時回傳一次；之後只看得到前綴。
+ * @summary 建立 API Token（明文只回傳這一次）
+ */
+export const meTokensCreate = (
+    apiTokenCreatedRequest: MaybeRefOrGetter<ApiTokenCreatedRequest>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      apiTokenCreatedRequest = toValue(apiTokenCreatedRequest);
+
+      return http<ApiTokenCreated>(
+      {url: `/api/v1/me/tokens`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: apiTokenCreatedRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getMeTokensCreateMutationKey = () => ['meTokensCreate'] as const;
+
+export const getMeTokensCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof meTokensCreate>>, TError,MeTokensCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof meTokensCreate>>, TError,MeTokensCreateMutationVariables, TContext> => {
+
+const mutationKey = getMeTokensCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof meTokensCreate>>, MeTokensCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  meTokensCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MeTokensCreateMutationResult = NonNullable<Awaited<ReturnType<typeof meTokensCreate>>>
+    export type MeTokensCreateMutationBody = BodyType<ApiTokenCreatedRequest>
+    export type MeTokensCreateMutationError = ErrorType<unknown>
+    export type MeTokensCreateMutationVariables = {data: BodyType<ApiTokenCreatedRequest>}
+
+    /**
+ * 我的 API Token. 明文只在建立時回傳一次；之後只看得到前綴。
+ * @summary 建立 API Token（明文只回傳這一次）
+ */
+export const useMeTokensCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof meTokensCreate>>, TError,MeTokensCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof meTokensCreate>>,
+        TError,
+        MeTokensCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMeTokensCreateMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 撤銷 API Token
+ */
+export const meTokensRevoke = (
+    id: MaybeRefOrGetter<number>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return http<void>(
+      {url: `/api/v1/me/tokens/${id}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getMeTokensRevokeMutationKey = () => ['meTokensRevoke'] as const;
+
+export const getMeTokensRevokeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof meTokensRevoke>>, TError,MeTokensRevokeMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof meTokensRevoke>>, TError,MeTokensRevokeMutationVariables, TContext> => {
+
+const mutationKey = getMeTokensRevokeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof meTokensRevoke>>, MeTokensRevokeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  meTokensRevoke(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MeTokensRevokeMutationResult = NonNullable<Awaited<ReturnType<typeof meTokensRevoke>>>
+
+    export type MeTokensRevokeMutationError = ErrorType<unknown>
+    export type MeTokensRevokeMutationVariables = {id: number}
+
+    /** @summary 撤銷 API Token */
+export const useMeTokensRevoke = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof meTokensRevoke>>, TError,MeTokensRevokeMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof meTokensRevoke>>,
+        TError,
+        MeTokensRevokeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMeTokensRevokeMutationOptions(options), queryClient);
+    }

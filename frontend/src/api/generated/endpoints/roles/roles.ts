@@ -3,16 +3,20 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase2
+ * OpenAPI spec version: 2.0.0-phase3
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/vue-query';
 import type {
   DataTag,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationReturnType,
   UseQueryOptions,
   UseQueryReturnType
 } from '@tanstack/vue-query';
@@ -27,12 +31,14 @@ import type {
 } from 'vue';
 
 import type {
+  PatchedRoleRequest,
   Role,
+  RoleRequest,
   RolesListParams
 } from '../../model';
 
 import { http } from '../../../http';
-import type { ErrorType } from '../../../http';
+import type { ErrorType , BodyType } from '../../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -40,7 +46,11 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Roles are built-in in phase 1; the editor comes with the 權限管理介面 in phase 3.
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
  */
 export const rolesList = (
     params?: MaybeRefOrGetter<RolesListParams>,
@@ -88,7 +98,13 @@ export type RolesListQueryResult = NonNullable<Awaited<ReturnType<typeof rolesLi
 export type RolesListQueryError = ErrorType<unknown>
 
 
-/** Roles are built-in in phase 1; the editor comes with the 權限管理介面 in phase 3. */
+/**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
 export function useRolesList<TData = Awaited<ReturnType<typeof rolesList>>, TError = ErrorType<unknown>>(
  params?: MaybeRefOrGetter<RolesListParams>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rolesList>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -109,7 +125,86 @@ export function useRolesList<TData = Awaited<ReturnType<typeof rolesList>>, TErr
 
 
 /**
- * Roles are built-in in phase 1; the editor comes with the 權限管理介面 in phase 3.
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const rolesCreate = (
+    roleRequest: MaybeRefOrGetter<RoleRequest>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      roleRequest = toValue(roleRequest);
+
+      return http<Role>(
+      {url: `/api/v1/roles`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: roleRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getRolesCreateMutationKey = () => ['rolesCreate'] as const;
+
+export const getRolesCreateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesCreate>>, TError,RolesCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof rolesCreate>>, TError,RolesCreateMutationVariables, TContext> => {
+
+const mutationKey = getRolesCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rolesCreate>>, RolesCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  rolesCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RolesCreateMutationResult = NonNullable<Awaited<ReturnType<typeof rolesCreate>>>
+    export type RolesCreateMutationBody = BodyType<RoleRequest>
+    export type RolesCreateMutationError = ErrorType<unknown>
+    export type RolesCreateMutationVariables = {data: BodyType<RoleRequest>}
+
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const useRolesCreate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesCreate>>, TError,RolesCreateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof rolesCreate>>,
+        TError,
+        RolesCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRolesCreateMutationOptions(options), queryClient);
+    }
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
  */
 export const rolesRetrieve = (
     id: MaybeRefOrGetter<number>,
@@ -156,7 +251,13 @@ export type RolesRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof rol
 export type RolesRetrieveQueryError = ErrorType<unknown>
 
 
-/** Roles are built-in in phase 1; the editor comes with the 權限管理介面 in phase 3. */
+/**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
 export function useRolesRetrieve<TData = Awaited<ReturnType<typeof rolesRetrieve>>, TError = ErrorType<unknown>>(
  id: MaybeRefOrGetter<number>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rolesRetrieve>>, TError, TData>>, request?: SecondParameter<typeof http>}
  , queryClient?: QueryClient
@@ -176,3 +277,230 @@ export function useRolesRetrieve<TData = Awaited<ReturnType<typeof rolesRetrieve
 
 
 
+/**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const rolesUpdate = (
+    id: MaybeRefOrGetter<number>,
+    roleRequest: MaybeRefOrGetter<RoleRequest>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      id = toValue(id);
+roleRequest = toValue(roleRequest);
+
+      return http<Role>(
+      {url: `/api/v1/roles/${id}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: roleRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getRolesUpdateMutationKey = () => ['rolesUpdate'] as const;
+
+export const getRolesUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesUpdate>>, TError,RolesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof rolesUpdate>>, TError,RolesUpdateMutationVariables, TContext> => {
+
+const mutationKey = getRolesUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rolesUpdate>>, RolesUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rolesUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RolesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof rolesUpdate>>>
+    export type RolesUpdateMutationBody = BodyType<RoleRequest>
+    export type RolesUpdateMutationError = ErrorType<unknown>
+    export type RolesUpdateMutationVariables = {id: number;data: BodyType<RoleRequest>}
+
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const useRolesUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesUpdate>>, TError,RolesUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof rolesUpdate>>,
+        TError,
+        RolesUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRolesUpdateMutationOptions(options), queryClient);
+    }
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const rolesPartialUpdate = (
+    id: MaybeRefOrGetter<number>,
+    patchedRoleRequest?: MaybeRefOrGetter<PatchedRoleRequest>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      id = toValue(id);
+patchedRoleRequest = toValue(patchedRoleRequest);
+
+      return http<Role>(
+      {url: `/api/v1/roles/${id}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: patchedRoleRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getRolesPartialUpdateMutationKey = () => ['rolesPartialUpdate'] as const;
+
+export const getRolesPartialUpdateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesPartialUpdate>>, TError,RolesPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof rolesPartialUpdate>>, TError,RolesPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getRolesPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rolesPartialUpdate>>, RolesPartialUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rolesPartialUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RolesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof rolesPartialUpdate>>>
+    export type RolesPartialUpdateMutationBody = BodyType<PatchedRoleRequest> | undefined
+    export type RolesPartialUpdateMutationError = ErrorType<unknown>
+    export type RolesPartialUpdateMutationVariables = {id: number;data?: BodyType<PatchedRoleRequest>}
+
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const useRolesPartialUpdate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesPartialUpdate>>, TError,RolesPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof rolesPartialUpdate>>,
+        TError,
+        RolesPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRolesPartialUpdateMutationOptions(options), queryClient);
+    }
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const rolesDestroy = (
+    id: MaybeRefOrGetter<number>,
+ options?: SecondParameter<typeof http>,signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return http<void>(
+      {url: `/api/v1/roles/${id}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getRolesDestroyMutationKey = () => ['rolesDestroy'] as const;
+
+export const getRolesDestroyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesDestroy>>, TError,RolesDestroyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+): UseMutationOptions<Awaited<ReturnType<typeof rolesDestroy>>, TError,RolesDestroyMutationVariables, TContext> => {
+
+const mutationKey = getRolesDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rolesDestroy>>, RolesDestroyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  rolesDestroy(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RolesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof rolesDestroy>>>
+
+    export type RolesDestroyMutationError = ErrorType<unknown>
+    export type RolesDestroyMutationVariables = {id: number}
+
+    /**
+ * 角色＝一組權限碼. 角色是全公司共用的，所以新增、修改、刪除要綁在公司節點的 `rbac.change`。
+ *
+ * - 內建角色（admin、ops、viewer）不能改也不能刪：每次部署都會依程式裡的定義重設。
+ * - 不能把自己沒有（在公司節點）的權限碼放進角色。
+ * - 還有人綁著的角色不能刪。
+ */
+export const useRolesDestroy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rolesDestroy>>, TError,RolesDestroyMutationVariables, TContext>, request?: SecondParameter<typeof http>}
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof rolesDestroy>>,
+        TError,
+        RolesDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRolesDestroyMutationOptions(options), queryClient);
+    }

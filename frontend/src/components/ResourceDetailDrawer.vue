@@ -37,7 +37,7 @@ const detailRows = computed(() =>
 
 <template>
   <el-drawer v-model="open" size="560px" :title="data?.name ?? '資源詳情'" destroy-on-close>
-    <div v-loading="isLoading">
+    <div v-loading="isLoading" data-testid="resource-detail">
       <template v-if="data">
         <div class="chain" data-testid="chain">
           <template v-for="(hop, i) in data.chain" :key="i">

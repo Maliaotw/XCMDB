@@ -1,5 +1,20 @@
 <script setup lang="ts">
-import { Cloudy, DataBoard, Document, Files, Monitor, OfficeBuilding, Refresh, SwitchButton, Tickets } from '@element-plus/icons-vue'
+import {
+  Checked,
+  Cloudy,
+  DataBoard,
+  Document,
+  Files,
+  Key,
+  Lock,
+  Monitor,
+  OfficeBuilding,
+  Plus,
+  Refresh,
+  SwitchButton,
+  Tickets,
+  Timer,
+} from '@element-plus/icons-vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -20,6 +35,10 @@ const menu = computed(() =>
     { path: '/cloud', title: '雲資源', icon: Cloudy, perm: 'resource.view' },
     { path: '/jobs', title: '採集任務', icon: Refresh, perm: 'job.view' },
     { path: '/changes', title: '變更紀錄', icon: Tickets, perm: 'resource.view' },
+    { path: '/vm-requests', title: 'VM 申請', icon: Plus, perm: 'request.view' },
+    { path: '/approvals', title: '審批', icon: Checked, perm: 'approval.decide' },
+    { path: '/audit', title: '稽核時間軸', icon: Timer, perm: 'audit.view' },
+    { path: '/rbac', title: '權限管理', icon: Lock, perm: 'rbac.view' },
   ].filter((m) => !m.perm || auth.can(m.perm)),
 )
 
@@ -58,6 +77,7 @@ async function logout() {
         <div class="who">
           <el-tag size="small" type="info" effect="plain">{{ scopeText }}</el-tag>
           <span data-testid="current-user">{{ auth.me?.name }}</span>
+          <el-button text :icon="Key" data-testid="my-tokens" @click="router.push({ name: 'tokens' })">API Token</el-button>
           <el-button text :icon="SwitchButton" @click="logout">登出</el-button>
         </div>
       </el-header>

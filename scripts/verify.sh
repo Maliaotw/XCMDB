@@ -14,6 +14,8 @@ RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
 export WEB_PORT="${WEB_PORT:-18080}" DB_PORT="${DB_PORT:-15433}"
 # Phase 2 journeys kill a worker mid-run and need the reaper to notice within seconds, not minutes.
 export COLLECT_STALE_SECONDS=15 COLLECT_REAP_INTERVAL=5 COLLECT_ALLOW_DEBUG_DELAY=true COLLECT_RETRY_BACKOFF=1,1
+# The journeys log in dozens of times a minute from one address; the real limits are unit-tested.
+export THROTTLE_LOGIN=1000/min THROTTLE_ANON=1000/min THROTTLE_USER=5000/min
 PROJECT="xcmdb-verify"
 BASE="http://localhost:${WEB_PORT}"
 EVIDENCE="${EVIDENCE_DIR:-$ROOT/verify-evidence/$RUN_ID}"
@@ -34,12 +36,12 @@ doctor() {
   echo "→ doctor"
   has "$(curl -fsS "$BASE/api/healthz")" '"ok"' || { echo "FAIL healthz"; return 1; }
   has "$(curl -fsS "$BASE/")" '<title>XCMDB</title>' || { echo "FAIL SPA not served"; return 1; }
-  has "$(curl -fsS "$BASE/api/schema")" '2.0.0-phase2' || { echo "FAIL wrong API version"; return 1; }
-  has "$(compose logs backend)" '資源合計 592' || { echo "FAIL seed did not run on a fresh database"; return 1; }
+  has "$(curl -fsS "$BASE/api/schema")" '2.0.0-phase3' || { echo "FAIL wrong API version"; return 1; }
+  has "$(compose logs backend)" '資源合計 593' || { echo "FAIL seed did not run on a fresh database"; return 1; }
   has "$(compose logs backend)" '採集來源 4' || { echo "FAIL collect sources were not seeded"; return 1; }
   has "$(compose logs sim-setup)" 'vcsim：VM' || { echo "FAIL simulators were not seeded"; return 1; }
   has "$(compose ps --status running --services)" 'worker' || { echo "FAIL celery worker not running"; return 1; }
-  echo "  ok: API healthy, SPA served, schema 2.0.0-phase2, seed 592 resources + 4 sources, simulators seeded, worker up"
+  echo "  ok: API healthy, SPA served, schema 2.0.0-phase3, seed 593 resources + 4 sources, simulators seeded, worker up"
 }
 
 drive() {
@@ -49,6 +51,9 @@ drive() {
   echo "→ collect journeys against the simulators (evidence: $EVIDENCE/collect.jsonl)"
   python3 "$ROOT/scripts/verify_collect.py" --base "$BASE" --evidence "$EVIDENCE" \
     --compose "docker compose -f $ROOT/compose.yaml -p $PROJECT" | tee "$EVIDENCE/collect.log"
+  echo "→ approval / VM 申請 / audit / token / RBAC journeys (evidence: $EVIDENCE/flow.jsonl)"
+  python3 "$ROOT/scripts/verify_flow.py" --base "$BASE" --evidence "$EVIDENCE" \
+    --compose "docker compose -f $ROOT/compose.yaml -p $PROJECT" | tee "$EVIDENCE/flow.log"
   echo "→ browser journeys (Playwright, screenshots in $EVIDENCE)"
   if [[ "${PW_DOCKER:-}" == 1 ]]; then
     docker run --rm --network host -u 0 -v "$ROOT/frontend:/app" -v "$EVIDENCE:/evidence" -w /app \
@@ -65,9 +70,15 @@ drive() {
     > "$EVIDENCE/db-jobs.txt"
   compose exec -T db psql -U xcmdb -At -c \
     "select action, count(*) from collect_changerecord group by action order by action" > "$EVIDENCE/db-changes.txt"
+  compose exec -T db psql -U xcmdb -At -c \
+    "select status, provisioner, count(*) from provision_vmrequest group by 1, 2 order by 1, 2" > "$EVIDENCE/db-vm-requests.txt"
+  compose exec -T db psql -U xcmdb -At -c \
+    "select action, count(*) from audit_auditlog group by action order by action" > "$EVIDENCE/db-audit.txt"
   echo "  db readback: $(tr '\n' ' ' < "$EVIDENCE/db-readback.txt")"
   echo "  jobs: $(tr '\n' ' ' < "$EVIDENCE/db-jobs.txt")"
   echo "  changes: $(tr '\n' ' ' < "$EVIDENCE/db-changes.txt")"
+  echo "  vm requests: $(tr '\n' ' ' < "$EVIDENCE/db-vm-requests.txt")"
+  echo "  audit: $(tr '\n' ' ' < "$EVIDENCE/db-audit.txt")"
 }
 
 cleanup() {

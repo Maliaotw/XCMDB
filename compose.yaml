@@ -26,6 +26,11 @@ x-backend-env: &backend-env
   COLLECT_REAP_INTERVAL: ${COLLECT_REAP_INTERVAL:-30}
   COLLECT_ALLOW_DEBUG_DELAY: ${COLLECT_ALLOW_DEBUG_DELAY:-false}
   COLLECT_RETRY_BACKOFF: ${COLLECT_RETRY_BACKOFF:-10,30}
+  # Rate limits per client (login, before login) and per user. verify.sh raises them: it logs in
+  # far more often than a person would, all from one address.
+  THROTTLE_LOGIN: ${THROTTLE_LOGIN:-10/min}
+  THROTTLE_ANON: ${THROTTLE_ANON:-60/min}
+  THROTTLE_USER: ${THROTTLE_USER:-600/min}
 
 services:
   db:
