@@ -19,6 +19,7 @@ The maintained source for what "works" means, from the user's side. Read this, t
 | assign | [assign.md](assign.md) | verify_api.py |
 | rack | [rack-elevation.md](rack-elevation.md) | verify_api.py, e2e |
 | collect | [collect.md](collect.md) | verify_collect.py, e2e |
+| approvals | [approvals.md](approvals.md) | verify_flow.py, e2e |
 
 ## Reporting
 

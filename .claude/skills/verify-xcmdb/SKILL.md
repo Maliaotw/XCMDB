@@ -31,10 +31,10 @@ Read-only. Fails unless: `/api/healthz` is ok, the SPA serves `<title>XCMDB</tit
 scripts/verify.sh drive
 ```
 
-1. API journeys: `scripts/verify_api.py` logs in as `admin`, `ops` (bound to 支付) and `viewer` (password `xcmdb-demo`) and walks every feature in `features/`. Stdlib only. It stops at the first failed check.
+1. API journeys: `scripts/verify_api.py` logs in as `admin`, `ops` (bound to 支付) and `viewer` (password `xcmdb-demo`) and walks every feature in `features/`. Stdlib only. It stops at the first failed check. Then `scripts/verify_collect.py` (phase 2, against the simulators) and `scripts/verify_flow.py` (phase 3: VM 申請 → 核准 → vcsim build, audit, tokens, roles; needs the vcsim cluster that verify_collect collected).
 2. Browser journeys: Playwright `frontend/e2e/*.spec.ts` against the same stack. Stable handles: `data-testid` (`demo-ops`, `business-tree`, `unassigned`, `rack-<idc>-<rack>`, `slot-<U>`, `unit-<U>`, `device-node`, `device-submit`, `resource-table`, `stat-total`) and ARIA roles (`menuitem`, `dialog`, `textbox`).
    - No local browser? `PW_DOCKER=1` runs the specs in `zenika/alpine-chrome:with-node` with `PW_CHROMIUM_PATH`.
-3. Database read-back: resource counts per kind straight from Postgres.
+3. Database read-back: resource counts per kind, jobs, change records, VM requests and audit actions straight from Postgres.
 
 ## Evidence
 
