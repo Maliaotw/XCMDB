@@ -83,14 +83,20 @@ class Command(BaseCommand):
             self._collect()
             self._requests()
             self._config()
+            self._links()
+            self._agents()
         self._report()
 
     # ------------------------------------------------------------------ helpers
     def _wipe(self):
+        from apps.agents.seed import wipe as wipe_agents
         from apps.approvals.models import ApprovalRequest
         from apps.configmgmt.seed import wipe as wipe_config
         from apps.provision.models import VMRequest
+        from apps.topology.models import Link
 
+        wipe_agents()
+        Link.objects.all().delete()
         wipe_config()
         VMRequest.objects.all().delete()
         ApprovalRequest.objects.all().delete()
@@ -496,6 +502,20 @@ class Command(BaseCommand):
 
         self.config_counts = seed(self.env_nodes, owner=self.demo_users["ops"], admin=self.demo_users["admin"])
 
+    def _links(self):
+        """實體連線：核心 → 匯聚 → ToR → 伺服器（網路拓樸用）."""
+        from apps.topology.seed import seed
+
+        self.link_count = seed()
+
+    def _agents(self):
+        """40 台主機裝了 agent：5 台假主機容器跑真的 agent、33 台模擬、2 台刻意失聯."""
+        from apps.agents.seed import seed
+        from apps.configmgmt.models import HostAccess
+
+        fake = [h.resource for h in HostAccess.objects.select_related("resource").order_by("resource__name")]
+        self.agent_counts = seed(fake, self.rng, created_by=self.demo_users["admin"])
+
     def _report(self):
         total = Resource.objects.count()
         unassigned = Resource.objects.filter(node=None).count()
@@ -507,7 +527,10 @@ class Command(BaseCommand):
                 f"資源合計 {total}，未歸屬 {unassigned}（{unassigned * 100 // max(total, 1)}%）；"
                 f"採集來源 {CollectSource.objects.count()}；"
                 f"配置模板 {getattr(self, 'config_counts', {}).get('templates', 0)}、"
-                f"可下發主機 {getattr(self, 'config_counts', {}).get('hosts', 0)}"
+                f"可下發主機 {getattr(self, 'config_counts', {}).get('hosts', 0)}；"
+                f"連線 {getattr(self, 'link_count', 0)}、"
+                f"Agent {getattr(self, 'agent_counts', {}).get('agents', 0)}"
+                f"（失聯 {getattr(self, 'agent_counts', {}).get('lost', 0)}）"
             )
         )
         self.stdout.write("示範帳號：" + "、".join(f"{u}（{d}）" for u, _, _, _, d in DEMO_USERS))

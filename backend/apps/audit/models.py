@@ -30,6 +30,8 @@ class AuditAction(models.TextChoices):
     TOKEN_REVOKE = "token_revoke", "撤銷 API Token"
     CONFIG_RUN = "config_run", "建立配置下發"
     CONFIG_DONE = "config_done", "配置下發結束"
+    AGENT_REGISTER = "agent_register", "註冊 Agent"
+    AGENT_REVOKE = "agent_revoke", "撤銷 Agent"
 
 
 class AuditLog(models.Model):

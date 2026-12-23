@@ -1,9 +1,215 @@
 openapi: 3.0.3
 info:
   title: XCMDB API
-  version: 2.0.0-phase4
+  version: 2.0.0-phase5
   description: XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
 paths:
+  /api/v1/agent/report:
+    post:
+      operationId: agent_report
+      description: Agent 回報（HMAC 簽章，不用登入）. 同一個 nonce 只收一次；時間戳差超過 5 分鐘就拒收。
+      summary: Agent 回報負載、進程與監聽埠
+      tags:
+      - agent
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReportRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReportRequest'
+        required: true
+      security:
+      - agentSignature: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAccepted'
+          description: ''
+  /api/v1/agents:
+    get:
+      operationId: agents_list
+      description: Agent：每台主機一把金鑰. 建立時回傳 secret 一次；DELETE 是撤銷（保留歷史）。
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: resource
+        schema:
+          type: integer
+      - in: query
+        name: resource__kind
+        schema:
+          type: string
+          title: 類型
+          enum:
+          - cloud_database
+          - cloud_instance
+          - network
+          - other
+          - server
+          - storage
+          - vm
+        description: |-
+          * `server` - 伺服器
+          * `network` - 網通設備
+          * `storage` - 儲存設備
+          * `other` - 其他設備
+          * `vm` - 虛擬機
+          * `cloud_instance` - 雲主機
+          * `cloud_database` - 雲資料庫
+      - in: query
+        name: resource__managed_state
+        schema:
+          type: string
+          title: 納管狀態
+          enum:
+          - lost
+          - managed
+          - unmanaged
+        description: |-
+          * `managed` - 已納管
+          * `lost` - 失聯
+          * `unmanaged` - 未納管
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - agents
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAgentList'
+          description: ''
+    post:
+      operationId: agents_create
+      description: Agent：每台主機一把金鑰. 建立時回傳 secret 一次；DELETE 是撤銷（保留歷史）。
+      summary: 註冊 Agent（或為撤銷過的主機換新金鑰）；secret 只回傳這一次
+      tags:
+      - agents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCreatedRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentCreatedRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentCreatedRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentCreated'
+          description: ''
+  /api/v1/agents/{id}:
+    get:
+      operationId: agents_retrieve
+      description: Agent：每台主機一把金鑰. 建立時回傳 secret 一次；DELETE 是撤銷（保留歷史）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Agent.
+        required: true
+      tags:
+      - agents
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDetail'
+          description: ''
+    delete:
+      operationId: agents_destroy
+      description: Agent：每台主機一把金鑰. 建立時回傳 secret 一次；DELETE 是撤銷（保留歷史）。
+      summary: 撤銷 Agent（主機變回未納管，負載歷史保留到過期）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Agent.
+        required: true
+      tags:
+      - agents
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/agents/{id}/samples:
+    get:
+      operationId: agents_samples
+      description: Agent：每台主機一把金鑰. 建立時回傳 secret 一次；DELETE 是撤銷（保留歷史）。
+      summary: 負載曲線（最多 7 天；自動依時間分桶取平均）
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: 幾小時內（1–168），預設 24
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Agent.
+        required: true
+      tags:
+      - agents
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoadSeries'
+          description: ''
   /api/v1/approvals:
     get:
       operationId: approvals_list
@@ -367,6 +573,8 @@ paths:
             type: string
             title: 動作
             enum:
+            - agent_register
+            - agent_revoke
             - approve
             - cancel
             - config_done
@@ -404,6 +612,8 @@ paths:
           * `token_revoke` - 撤銷 API Token
           * `config_run` - 建立配置下發
           * `config_done` - 配置下發結束
+          * `agent_register` - 註冊 Agent
+          * `agent_revoke` - 撤銷 Agent
         explode: true
         style: form
       - in: query
@@ -3865,6 +4075,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/Timeline'
           description: ''
+  /api/v1/topology/{view}:
+    get:
+      operationId: topology_retrieve
+      description: 拓樸圖（網路、虛擬化、業務線、雲端）. 依你的範圍過濾；範圍外的鄰居只顯示「範圍外的設備」。
+      summary: 拓樸圖
+      parameters:
+      - in: query
+        name: idc
+        schema:
+          type: integer
+        description: 只看這間機房（網路、業務線視圖）
+      - in: query
+        name: node
+        schema:
+          type: integer
+        description: 只看這個業務線節點底下
+      - in: path
+        name: view
+        schema:
+          type: string
+          enum:
+          - business
+          - cloud
+          - network
+          - virtualization
+        required: true
+      tags:
+      - topology
+      security:
+      - jwtAuth: []
+      - apiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Topology'
+          description: ''
   /api/v1/users:
     get:
       operationId: users_list
@@ -4356,6 +4604,288 @@ components:
           readOnly: true
       required:
       - access
+    Agent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        resource:
+          type: integer
+        resource_name:
+          type: string
+          readOnly: true
+        resource_kind:
+          type: string
+          readOnly: true
+        resource_ip:
+          type: string
+          readOnly: true
+          nullable: true
+        node:
+          type: integer
+          readOnly: true
+          nullable: true
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        key_id:
+          type: string
+          readOnly: true
+        hostname:
+          type: string
+          readOnly: true
+          title: 回報的主機名稱
+        agent_version:
+          type: string
+          readOnly: true
+          title: Agent 版本
+        interval:
+          type: integer
+          readOnly: true
+          title: 回報間隔（秒）
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後回報
+        state:
+          type: string
+          readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 撤銷時間
+      required:
+      - agent_version
+      - created_at
+      - created_by_name
+      - hostname
+      - id
+      - interval
+      - key_id
+      - last_seen_at
+      - node
+      - node_label
+      - resource
+      - resource_ip
+      - resource_kind
+      - resource_name
+      - revoked_at
+      - state
+    AgentCreated:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        resource:
+          type: integer
+        resource_name:
+          type: string
+          readOnly: true
+        resource_kind:
+          type: string
+          readOnly: true
+        resource_ip:
+          type: string
+          readOnly: true
+          nullable: true
+        node:
+          type: integer
+          readOnly: true
+          nullable: true
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        key_id:
+          type: string
+          readOnly: true
+        hostname:
+          type: string
+          readOnly: true
+          title: 回報的主機名稱
+        agent_version:
+          type: string
+          readOnly: true
+          title: Agent 版本
+        interval:
+          type: integer
+          readOnly: true
+          title: 回報間隔（秒）
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後回報
+        state:
+          type: string
+          readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 撤銷時間
+        secret:
+          type: string
+          readOnly: true
+          description: 只在建立（或換金鑰）時回傳這一次
+      required:
+      - agent_version
+      - created_at
+      - created_by_name
+      - hostname
+      - id
+      - interval
+      - key_id
+      - last_seen_at
+      - node
+      - node_label
+      - resource
+      - resource_ip
+      - resource_kind
+      - resource_name
+      - revoked_at
+      - secret
+      - state
+    AgentCreatedRequest:
+      type: object
+      properties:
+        resource:
+          type: integer
+      required:
+      - resource
+    AgentDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        resource:
+          type: integer
+        resource_name:
+          type: string
+          readOnly: true
+        resource_kind:
+          type: string
+          readOnly: true
+        resource_ip:
+          type: string
+          readOnly: true
+          nullable: true
+        node:
+          type: integer
+          readOnly: true
+          nullable: true
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        key_id:
+          type: string
+          readOnly: true
+        hostname:
+          type: string
+          readOnly: true
+          title: 回報的主機名稱
+        agent_version:
+          type: string
+          readOnly: true
+          title: Agent 版本
+        interval:
+          type: integer
+          readOnly: true
+          title: 回報間隔（秒）
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 最後回報
+        state:
+          type: string
+          readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: 撤銷時間
+        hardware:
+          readOnly: true
+        hardware_at:
+          type: string
+          format: date-time
+          readOnly: true
+        load:
+          readOnly: true
+        processes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Process'
+          readOnly: true
+        listening:
+          type: array
+          items:
+            $ref: '#/components/schemas/Listen'
+          readOnly: true
+        lost_after_seconds:
+          type: integer
+          readOnly: true
+      required:
+      - agent_version
+      - created_at
+      - created_by_name
+      - hardware
+      - hardware_at
+      - hostname
+      - id
+      - interval
+      - key_id
+      - last_seen_at
+      - listening
+      - load
+      - lost_after_seconds
+      - node
+      - node_label
+      - processes
+      - resource
+      - resource_ip
+      - resource_kind
+      - resource_name
+      - revoked_at
+      - state
     ApiToken:
       type: object
       properties:
@@ -4714,6 +5244,8 @@ components:
       - token_revoke
       - config_run
       - config_done
+      - agent_register
+      - agent_revoke
       type: string
       description: |-
         * `create` - 新增
@@ -4734,6 +5266,8 @@ components:
         * `token_revoke` - 撤銷 API Token
         * `config_run` - 建立配置下發
         * `config_done` - 配置下發結束
+        * `agent_register` - 註冊 Agent
+        * `agent_revoke` - 撤銷 Agent
     AuditChange:
       type: object
       properties:
@@ -5819,9 +6353,15 @@ components:
         warranty_expiring:
           type: integer
           description: 90 天內過保的實體設備
+        by_managed:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountItem'
+          description: 納管狀態：已納管、失聯、未納管
       required:
       - by_kind
       - by_line
+      - by_managed
       - by_source
       - total
       - unassigned
@@ -6065,6 +6605,27 @@ components:
       - device_kind
       - name
       - sn
+    DiskRequest:
+      type: object
+      properties:
+        mount:
+          type: string
+          minLength: 1
+          maxLength: 255
+        total:
+          type: integer
+          minimum: 0
+        used:
+          type: integer
+          minimum: 0
+        percent:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+      required:
+      - mount
+      - total
     EffectivePermissions:
       type: object
       properties:
@@ -6118,6 +6679,36 @@ components:
         * `rocky-9` - Rocky Linux 9
         * `debian-12` - Debian 12
         * `windows-2022` - Windows Server 2022
+    HardwareRequest:
+      type: object
+      properties:
+        os:
+          type: string
+          maxLength: 128
+        kernel:
+          type: string
+          maxLength: 128
+        arch:
+          type: string
+          maxLength: 32
+        cpu_model:
+          type: string
+          maxLength: 128
+        cpu_count:
+          type: integer
+          maximum: 4096
+          minimum: 1
+        mem_total:
+          type: integer
+          minimum: 0
+        disks:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiskRequest'
+        nics:
+          type: array
+          items:
+            $ref: '#/components/schemas/NicRequest'
     HostAccess:
       type: object
       properties:
@@ -6628,6 +7219,169 @@ components:
       - count
       - name
       - node
+    Listen:
+      type: object
+      properties:
+        proto:
+          $ref: '#/components/schemas/ProtoEnum'
+        address:
+          type: string
+          maxLength: 64
+        port:
+          type: integer
+          maximum: 65535
+          minimum: 0
+        pid:
+          type: integer
+          minimum: 0
+          nullable: true
+        process:
+          type: string
+          maxLength: 64
+      required:
+      - address
+      - port
+      - proto
+    ListenRequest:
+      type: object
+      properties:
+        proto:
+          $ref: '#/components/schemas/ProtoEnum'
+        address:
+          type: string
+          minLength: 1
+          maxLength: 64
+        port:
+          type: integer
+          maximum: 65535
+          minimum: 0
+        pid:
+          type: integer
+          minimum: 0
+          nullable: true
+        process:
+          type: string
+          maxLength: 64
+      required:
+      - address
+      - port
+      - proto
+    LoadPoint:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        cpu_percent:
+          type: number
+          format: double
+        load1:
+          type: number
+          format: double
+        mem_percent:
+          type: number
+          format: double
+        disk_percent:
+          type: number
+          format: double
+          nullable: true
+        net_rx_bps:
+          type: number
+          format: double
+          nullable: true
+        net_tx_bps:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - at
+      - cpu_percent
+      - disk_percent
+      - load1
+      - mem_percent
+      - net_rx_bps
+      - net_tx_bps
+    LoadRequest:
+      type: object
+      properties:
+        cpu_percent:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+        load1:
+          type: number
+          format: double
+          maximum: 100000
+          minimum: 0
+        load5:
+          type: number
+          format: double
+          maximum: 100000
+          minimum: 0
+        load15:
+          type: number
+          format: double
+          maximum: 100000
+          minimum: 0
+        mem_total:
+          type: integer
+          minimum: 1
+        mem_used:
+          type: integer
+          minimum: 0
+        mem_percent:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+        disk_percent:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+          nullable: true
+        disks:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiskRequest'
+        net_rx_bps:
+          type: number
+          format: double
+          minimum: 0
+          nullable: true
+        net_tx_bps:
+          type: number
+          format: double
+          minimum: 0
+          nullable: true
+        process_count:
+          type: integer
+          minimum: 0
+          nullable: true
+      required:
+      - cpu_percent
+      - load1
+      - load15
+      - load5
+      - mem_percent
+      - mem_total
+      - mem_used
+    LoadSeries:
+      type: object
+      properties:
+        hours:
+          type: integer
+        bucket_seconds:
+          type: integer
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoadPoint'
+      required:
+      - bucket_seconds
+      - hours
+      - points
     LoginRequest:
       type: object
       properties:
@@ -6641,6 +7395,19 @@ components:
       required:
       - password
       - username
+    ManagedCounts:
+      type: object
+      properties:
+        managed:
+          type: integer
+        lost:
+          type: integer
+        unmanaged:
+          type: integer
+      required:
+      - lost
+      - managed
+      - unmanaged
     ManagedStateEnum:
       enum:
       - managed
@@ -6704,6 +7471,25 @@ components:
       - codes
       - is_superuser
       - scopes
+    NicRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        mac:
+          type: string
+          maxLength: 32
+        addresses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          maxItems: 16
+      required:
+      - name
     NodeKindEnum:
       enum:
       - company
@@ -6716,6 +7502,30 @@ components:
         * `line` - 業務線
         * `service` - 服務
         * `env` - 環境
+    NullEnum:
+      enum:
+      - null
+    PaginatedAgentList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
     PaginatedApprovalRequestList:
       type: object
       required:
@@ -7648,6 +8458,82 @@ components:
         * `on` - 開機
         * `off` - 關機
         * `suspended` - 暫停
+    Process:
+      type: object
+      description: 'No command line on purpose: arguments often carry passwords and
+        tokens.'
+      properties:
+        pid:
+          type: integer
+          minimum: 0
+        name:
+          type: string
+          maxLength: 64
+        user:
+          type: string
+          maxLength: 64
+        cpu_percent:
+          type: number
+          format: double
+          maximum: 100000
+          minimum: 0
+        mem_percent:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+        rss:
+          type: integer
+          minimum: 0
+      required:
+      - cpu_percent
+      - mem_percent
+      - name
+      - pid
+    ProcessRequest:
+      type: object
+      description: 'No command line on purpose: arguments often carry passwords and
+        tokens.'
+      properties:
+        pid:
+          type: integer
+          minimum: 0
+        name:
+          type: string
+          maxLength: 64
+        user:
+          type: string
+          maxLength: 64
+        cpu_percent:
+          type: number
+          format: double
+          maximum: 100000
+          minimum: 0
+        mem_percent:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+        rss:
+          type: integer
+          minimum: 0
+      required:
+      - cpu_percent
+      - mem_percent
+      - name
+      - pid
+    ProtoEnum:
+      enum:
+      - tcp
+      - tcp6
+      - udp
+      - udp6
+      type: string
+      description: |-
+        * `tcp` - tcp
+        * `tcp6` - tcp6
+        * `udp` - udp
+        * `udp6` - udp6
     ProviderEnum:
       enum:
       - aws
@@ -7782,6 +8668,46 @@ components:
       - status
       - u_height
       - u_start
+    ReportAccepted:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/ManagedStateEnum'
+        interval:
+          type: integer
+      required:
+      - interval
+      - state
+    ReportRequest:
+      type: object
+      properties:
+        hostname:
+          type: string
+          maxLength: 128
+        agent_version:
+          type: string
+          maxLength: 32
+        interval:
+          type: integer
+          maximum: 3600
+          minimum: 5
+        boot_time:
+          type: integer
+          minimum: 0
+        hardware:
+          $ref: '#/components/schemas/HardwareRequest'
+        load:
+          $ref: '#/components/schemas/LoadRequest'
+        processes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessRequest'
+        listening:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListenRequest'
+      required:
+      - load
     RerunRequest:
       type: object
       properties:
@@ -8528,7 +9454,7 @@ components:
       properties:
         type:
           allOf:
-          - $ref: '#/components/schemas/TypeEnum'
+          - $ref: '#/components/schemas/TimelineItemTypeEnum'
           description: |-
             audit＝有人操作；change＝採集或佈建寫入的變更
 
@@ -8570,6 +9496,112 @@ components:
       - target_name
       - target_type
       - type
+    TimelineItemTypeEnum:
+      enum:
+      - audit
+      - change
+      type: string
+      description: |-
+        * `audit` - audit
+        * `change` - change
+    Topology:
+      type: object
+      properties:
+        view:
+          $ref: '#/components/schemas/ViewEnum'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopologyNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopologyEdge'
+        truncated:
+          type: boolean
+          description: 節點超過上限被截斷了；請用業務線或機房篩選
+        managed_counts:
+          $ref: '#/components/schemas/ManagedCounts'
+      required:
+      - edges
+      - managed_counts
+      - nodes
+      - truncated
+      - view
+    TopologyEdge:
+      type: object
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+        label:
+          type: string
+      required:
+      - id
+      - label
+      - source
+      - target
+    TopologyNode:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          $ref: '#/components/schemas/TopologyNodeTypeEnum'
+        label:
+          type: string
+        sublabel:
+          type: string
+        resource_id:
+          type: integer
+          nullable: true
+          description: 點了可以打開的資源；範圍外或平台物件是 null
+        kind:
+          type: string
+          nullable: true
+          description: 資源類型（server、vm…）或業務線節點類型
+        managed_state:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ManagedStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - id
+      - kind
+      - label
+      - managed_state
+      - resource_id
+      - sublabel
+      - type
+    TopologyNodeTypeEnum:
+      enum:
+      - resource
+      - business
+      - rack
+      - vcenter
+      - cluster
+      - hypervisor
+      - cloud_account
+      - region
+      - vpc
+      - group
+      - masked
+      type: string
+      description: |-
+        * `resource` - 資源
+        * `business` - 業務線節點
+        * `rack` - 機櫃
+        * `vcenter` - vCenter
+        * `cluster` - 叢集
+        * `hypervisor` - ESXi
+        * `cloud_account` - 雲帳號
+        * `region` - Region
+        * `vpc` - VPC
+        * `group` - 分組
+        * `masked` - 範圍外
     TreeNode:
       type: object
       properties:
@@ -8605,14 +9637,6 @@ components:
       - name
       - parent
       - resource_count
-    TypeEnum:
-      enum:
-      - audit
-      - change
-      type: string
-      description: |-
-        * `audit` - audit
-        * `change` - change
     UserBrief:
       type: object
       properties:
@@ -9089,6 +10113,18 @@ components:
       - id
       - note
       - number
+    ViewEnum:
+      enum:
+      - network
+      - virtualization
+      - business
+      - cloud
+      type: string
+      description: |-
+        * `network` - network
+        * `virtualization` - virtualization
+        * `business` - business
+        * `cloud` - cloud
     VirtualMachine:
       type: object
       properties:
@@ -9172,6 +10208,13 @@ components:
       - updated_at
       - uuid
   securitySchemes:
+    agentSignature:
+      type: apiKey
+      in: header
+      name: X-XCMDB-Signature
+      description: Agent 專用：X-XCMDB-Agent（key id）、X-XCMDB-Timestamp（Unix 秒）、X-XCMDB-Nonce、X-XCMDB-Signature
+        = HMAC-SHA256(secret, METHOD\nPATH\nTIMESTAMP\nNONCE\nsha256(body))。同一個 nonce
+        只收一次；時間戳差超過 5 分鐘拒收。
     apiToken:
       type: apiKey
       in: header

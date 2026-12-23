@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase4
+ * OpenAPI spec version: 2.0.0-phase5
  */
 import type { CountItem } from './countItem';
 import type { LineCount } from './lineCount';
@@ -20,4 +20,6 @@ export interface DashboardSummary {
   by_kind: CountItem[];
   /** 90 天內過保的實體設備 */
   warranty_expiring: number;
+  /** 納管狀態：已納管、失聯、未納管 */
+  by_managed: CountItem[];
 }

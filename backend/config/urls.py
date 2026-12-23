@@ -13,6 +13,7 @@ from apps.accounts.views import (
     RefreshView,
     UserListView,
 )
+from apps.agents.views import AgentReportView, AgentViewSet
 from apps.approvals.views import ApprovalRequestViewSet
 from apps.assets.views import DeviceViewSet, IDCViewSet, RackViewSet
 from apps.audit.views import AuditLogViewSet, TimelineView
@@ -30,6 +31,7 @@ from apps.rbac.views import (
     RoleBindingViewSet,
     RoleViewSet,
 )
+from apps.topology.views import TopologyView
 from apps.virtualization.views import ClusterViewSet, HypervisorViewSet, VCenterViewSet, VirtualMachineViewSet
 from core.exceptions import api_not_found
 
@@ -61,6 +63,7 @@ router.register("config-templates", ConfigTemplateViewSet, basename="config-temp
 router.register("config-vars", TemplateVarsViewSet, basename="config-var")
 router.register("config-hosts", HostAccessViewSet, basename="config-host")
 router.register("config-runs", ConfigRunViewSet, basename="config-run")
+router.register("agents", AgentViewSet, basename="agent")
 
 api_v1 = [
     path("auth/login", LoginView.as_view(), name="auth-login"),
@@ -74,6 +77,8 @@ api_v1 = [
     path("users/<int:pk>/permissions", EffectivePermissionsView.as_view(), name="user-permissions"),
     path("timeline", TimelineView.as_view(), name="timeline"),
     path("dashboard/summary", DashboardSummaryView.as_view(), name="dashboard-summary"),
+    path("agent/report", AgentReportView.as_view(), name="agent-report"),
+    path("topology/<str:view>", TopologyView.as_view(), name="topology"),
     path("", include(router.urls)),
 ]
 

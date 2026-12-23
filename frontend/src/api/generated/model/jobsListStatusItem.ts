@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase4
+ * OpenAPI spec version: 2.0.0-phase5
  */
 
 export type JobsListStatusItem = typeof JobsListStatusItem[keyof typeof JobsListStatusItem];

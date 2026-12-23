@@ -26,6 +26,7 @@ COVERED_ELSEWHERE = {
     "config-vars": "test_config.py",
     "config-hosts": "test_config.py",
     "config-runs": "test_config.py",
+    "agents": "test_agents.py",
 }
 
 PUBLIC_VIEWS = {"LoginView", "RefreshView", "LogoutView"}

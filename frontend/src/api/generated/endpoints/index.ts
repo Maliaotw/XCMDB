@@ -1,3 +1,5 @@
+export * from './agent/agent';
+export * from './agents/agents';
 export * from './approvals/approvals';
 export * from './attribution-rules/attribution-rules';
 export * from './audit-logs/audit-logs';
@@ -25,6 +27,7 @@ export * from './resources/resources';
 export * from './role-bindings/role-bindings';
 export * from './roles/roles';
 export * from './timeline/timeline';
+export * from './topology/topology';
 export * from './users/users';
 export * from './vcenters/vcenters';
 export * from './vm-requests/vm-requests';

@@ -24,6 +24,8 @@ PERMISSIONS: list[tuple[str, str, str]] = [
     ("config.view", "檢視配置模板、可下發主機與下發紀錄", "配置"),
     ("config.edit", "管理配置模板、變數覆蓋與可下發主機", "配置"),
     ("config.push", "下發配置（dry-run 與正式）", "配置"),
+    ("agent.view", "檢視 agent、負載、進程與監聽埠", "Agent"),
+    ("agent.manage", "註冊與撤銷 agent 金鑰", "Agent"),
 ]
 
 CODES = {code for code, _, _ in PERMISSIONS}
@@ -49,6 +51,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "config.view",
             "config.edit",
             "config.push",
+            "agent.view",
+            "agent.manage",
         ],
     },
     "viewer": {
@@ -63,6 +67,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "job.view",
             "request.view",
             "config.view",
+            "agent.view",
         ],
     },
 }

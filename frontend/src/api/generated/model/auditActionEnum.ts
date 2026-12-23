@@ -3,7 +3,7 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase4
+ * OpenAPI spec version: 2.0.0-phase5
  */
 
 /**
@@ -25,6 +25,8 @@
  * * `token_revoke` - 撤銷 API Token
  * * `config_run` - 建立配置下發
  * * `config_done` - 配置下發結束
+ * * `agent_register` - 註冊 Agent
+ * * `agent_revoke` - 撤銷 Agent
  */
 export type AuditActionEnum = typeof AuditActionEnum[keyof typeof AuditActionEnum];
 
@@ -48,4 +50,6 @@ export const AuditActionEnum = {
   token_revoke: 'token_revoke',
   config_run: 'config_run',
   config_done: 'config_done',
+  agent_register: 'agent_register',
+  agent_revoke: 'agent_revoke',
 } as const;

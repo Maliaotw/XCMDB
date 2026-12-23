@@ -18,3 +18,4 @@ frontend/playwright-report/
 .vscode/
 .DS_Store
 verify-evidence/
+*.egg-info/

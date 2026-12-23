@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.assets.models import Device
-from apps.inventory.models import Resource, ResourceKind, Source
+from apps.inventory.models import ManagedState, Resource, ResourceKind, Source
 from apps.org.models import BusinessNode, NodeKind
 from apps.rbac import services
 
@@ -32,6 +32,7 @@ class DashboardSummarySerializer(serializers.Serializer):
     by_source = CountItemSerializer(many=True)
     by_kind = CountItemSerializer(many=True)
     warranty_expiring = serializers.IntegerField(help_text="90 天內過保的實體設備")
+    by_managed = CountItemSerializer(many=True, help_text="納管狀態：已納管、失聯、未納管")
 
 
 class DashboardSummaryView(APIView):
@@ -66,5 +67,6 @@ class DashboardSummaryView(APIView):
                 "by_source": grouped("source", Source.choices),
                 "by_kind": grouped("kind", ResourceKind.choices),
                 "warranty_expiring": warranty.count(),
+                "by_managed": grouped("managed_state", ManagedState.choices),
             }
         )

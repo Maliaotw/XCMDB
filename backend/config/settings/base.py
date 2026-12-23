@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "apps.approvals",
     "apps.provision",
     "apps.configmgmt",
+    "apps.agents",
+    "apps.topology",
 ]
 
 MIDDLEWARE = [
@@ -118,6 +120,7 @@ REST_FRAMEWORK = {
         "login": env("THROTTLE_LOGIN", default="10/min"),
         "anon": env("THROTTLE_ANON", default="60/min"),
         "user": env("THROTTLE_USER", default="600/min"),
+        "agent": env("THROTTLE_AGENT", default="30/min"),
     },
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
     # How many reverse proxies sit in front of Django. 0 = ignore X-Forwarded-For (direct hits);
@@ -152,7 +155,7 @@ REFRESH_COOKIE_SAMESITE = "Strict"
 SPECTACULAR_SETTINGS = {
     "TITLE": "XCMDB API",
     "DESCRIPTION": "XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。",
-    "VERSION": "2.0.0-phase4",
+    "VERSION": "2.0.0-phase5",
     "SERVE_INCLUDE_SCHEMA": False,
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
@@ -184,6 +187,7 @@ SPECTACULAR_SETTINGS = {
         "ConfigRunModeEnum": "apps.configmgmt.models.RunMode",
         "ConfigRunStatusEnum": "apps.configmgmt.models.RunStatus",
         "ConfigHostStatusEnum": "apps.configmgmt.models.HostStatus",
+        "TopologyNodeTypeEnum": "apps.topology.graph.NodeType",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
@@ -213,6 +217,11 @@ COLLECT_RETRY_BACKOFF = env.list("COLLECT_RETRY_BACKOFF", cast=int, default=[10,
 COLLECT_ALLOW_DEBUG_DELAY = env.bool("COLLECT_ALLOW_DEBUG_DELAY", default=False)
 CELERY_BEAT_SCHEDULE = {
     "schedule-due-sources": {"task": "apps.collect.tasks.schedule_due_sources", "schedule": 60.0},
+    "mark-lost-agents": {
+        "task": "apps.agents.tasks.mark_lost_agents",
+        "schedule": env.float("AGENT_SWEEP_SECONDS", default=30.0),
+    },
+    "purge-agent-data": {"task": "apps.agents.tasks.purge_agent_data", "schedule": 3600.0},
 }
 
 # --- 配置管理（phase 4）: Ansible over SSH; the key is a file on the worker, never in the database --
@@ -232,3 +241,15 @@ CONFIG_DEST_PREFIXES = env.list(
 #: rendering one host runs in a child process with these limits (a template can't hang the worker)
 CONFIG_RENDER_TIMEOUT = env.float("CONFIG_RENDER_TIMEOUT", default=5.0)
 CONFIG_RENDER_MEMORY_MB = env.int("CONFIG_RENDER_MEMORY_MB", default=256)
+
+# --- Agent 回報（phase 5）: HMAC-signed reports, 納管狀態, 7 days of load ----------------------------
+#: each agent's secret is HMAC(AGENT_MASTER_KEY, key id + salt); defaults to SECRET_KEY
+AGENT_MASTER_KEY = env("AGENT_MASTER_KEY", default="")
+#: a report whose timestamp is further than this from the server clock is refused (and so is a replay)
+AGENT_MAX_SKEW_SECONDS = env.int("AGENT_MAX_SKEW_SECONDS", default=300)
+#: 失聯 after max(this, 2 × the agent's interval) without a report
+AGENT_LOST_SECONDS = env.int("AGENT_LOST_SECONDS", default=300)
+AGENT_HISTORY_DAYS = env.int("AGENT_HISTORY_DAYS", default=7)
+AGENT_MAX_BODY_BYTES = env.int("AGENT_MAX_BODY_BYTES", default=256 * 1024)
+#: seed_demo writes the demo agents' credentials here (a volume the fake hosts and agent-sim read)
+AGENT_CREDENTIALS_DIR = env("AGENT_CREDENTIALS_DIR", default="")

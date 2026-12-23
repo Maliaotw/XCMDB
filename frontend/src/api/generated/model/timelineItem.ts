@@ -3,10 +3,10 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase4
+ * OpenAPI spec version: 2.0.0-phase5
  */
 import type { AuditChange } from './auditChange';
-import type { TypeEnum } from './typeEnum';
+import type { TimelineItemTypeEnum } from './timelineItemTypeEnum';
 
 export interface TimelineItem {
   /**
@@ -15,7 +15,7 @@ export interface TimelineItem {
      * * `audit` - audit
      * * `change` - change
      */
-  type: TypeEnum;
+  type: TimelineItemTypeEnum;
   id: number;
   at: string;
   /** 操作者；採集變更是來源名稱 */

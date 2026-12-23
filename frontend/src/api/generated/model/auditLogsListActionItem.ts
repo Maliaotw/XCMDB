@@ -3,13 +3,15 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase4
+ * OpenAPI spec version: 2.0.0-phase5
  */
 
 export type AuditLogsListActionItem = typeof AuditLogsListActionItem[keyof typeof AuditLogsListActionItem];
 
 
 export const AuditLogsListActionItem = {
+  agent_register: 'agent_register',
+  agent_revoke: 'agent_revoke',
   approve: 'approve',
   cancel: 'cancel',
   config_done: 'config_done',

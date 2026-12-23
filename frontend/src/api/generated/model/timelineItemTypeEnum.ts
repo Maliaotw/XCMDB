@@ -3,17 +3,17 @@
  * Do not edit manually.
  * XCMDB API
  * XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
- * OpenAPI spec version: 2.0.0-phase4
+ * OpenAPI spec version: 2.0.0-phase5
  */
 
 /**
  * * `audit` - audit
  * * `change` - change
  */
-export type TypeEnum = typeof TypeEnum[keyof typeof TypeEnum];
+export type TimelineItemTypeEnum = typeof TimelineItemTypeEnum[keyof typeof TimelineItemTypeEnum];
 
 
-export const TypeEnum = {
+export const TimelineItemTypeEnum = {
   audit: 'audit',
   change: 'change',
 } as const;
