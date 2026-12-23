@@ -14,6 +14,17 @@ x-backend-env: &backend-env
   DEMO_PASSWORD: ${DEMO_PASSWORD:-xcmdb-demo}
   SEED_DEMO: ${SEED_DEMO:-true}
   NUM_PROXIES: "1"   # nginx overwrites X-Forwarded-For with the real client address
+  CELERY_BROKER_URL: redis://redis:6379/0
+  # Simulator logins (any value works on vcsim / moto / the Aliyun simulator; none of this is real)
+  XCMDB_VCSIM_USERNAME: sim
+  XCMDB_VCSIM_PASSWORD: sim
+  XCMDB_MOTO_ACCESS_KEY_ID: testing
+  XCMDB_MOTO_ACCESS_KEY_SECRET: testing
+  XCMDB_ALIYUN_SIM_ACCESS_KEY_ID: sim
+  XCMDB_ALIYUN_SIM_ACCESS_KEY_SECRET: sim
+  COLLECT_STALE_SECONDS: ${COLLECT_STALE_SECONDS:-120}
+  COLLECT_REAP_INTERVAL: ${COLLECT_REAP_INTERVAL:-30}
+  COLLECT_ALLOW_DEBUG_DELAY: ${COLLECT_ALLOW_DEBUG_DELAY:-false}
 
 services:
   db:
@@ -45,6 +56,91 @@ services:
       timeout: 3s
       retries: 40
 
+  # --- 採集：Celery worker + beat on the backend image --------------------------------------------
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    image: xcmdb-backend:dev
+    pull_policy: never   # built by the backend service
+    environment:
+      <<: *backend-env
+      MIGRATE: "false"
+    command: ["celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  beat:
+    image: xcmdb-backend:dev
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      MIGRATE: "false"
+    command: ["celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # --- 模擬器：everything the collectors talk to locally. Nothing here costs money. ------------
+  vcsim:
+    image: vmware/vcsim:latest
+    command: ["-l", "0.0.0.0:8989", "-cluster", "2", "-host", "3", "-vm", "4", "-api-version", "8.0.3.0"]
+
+  redfish:
+    image: dmtf/redfish-mockup-server:latest
+
+  moto:
+    image: motoserver/moto:latest
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/moto-api/')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  aliyun-sim:
+    image: xcmdb-backend:dev
+    pull_policy: never
+    environment:
+      MIGRATE: "false"
+    command: ["python", "-m", "apps.collect.sim.aliyun_server", "--port", "9000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/healthz')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: tag and rename things in moto / vcsim so they look like 青石網路
+  sim-setup:
+    image: xcmdb-backend:dev
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      MIGRATE: "false"
+    command: ["python", "manage.py", "sim_seed"]
+    restart: "no"
+    depends_on:
+      backend:
+        condition: service_healthy
+      moto:
+        condition: service_healthy
+      vcsim:
+        condition: service_started
+
   web:
     build:
       context: .
@@ -57,6 +153,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      worker:
+        condition: service_healthy
+      aliyun-sim:
+        condition: service_healthy
+      sim-setup:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

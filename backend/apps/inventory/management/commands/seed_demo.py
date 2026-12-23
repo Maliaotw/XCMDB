@@ -4,6 +4,7 @@ python manage.py seed_demo            # only if the database has no resources ye
 python manage.py seed_demo --reset    # wipe demo data and rebuild
 """
 
+import os
 import random
 from datetime import date, timedelta
 
@@ -14,6 +15,7 @@ from django.db import transaction
 from apps.accounts.models import User
 from apps.assets.models import IDC, Device, DeviceKind, Rack
 from apps.cloud.models import VPC, CloudAccount, CloudDatabase, CloudInstance, CloudRegion, Provider
+from apps.collect.models import AttributionRule, CollectSource, RuleMatch, SourceKind
 from apps.inventory.models import Resource, Status
 from apps.org.models import BusinessNode, NodeKind
 from apps.rbac.models import Role, RoleBinding
@@ -77,10 +79,13 @@ class Command(BaseCommand):
             self._idc()
             self._virtualization()
             self._cloud()
+            self._collect()
         self._report()
 
     # ------------------------------------------------------------------ helpers
     def _wipe(self):
+        AttributionRule.objects.all().delete()
+        CollectSource.objects.all().delete()  # jobs and change records go with it
         RoleBinding.objects.all().delete()
         VirtualMachine.objects.all().delete()
         Hypervisor.objects.all().delete()
@@ -387,6 +392,40 @@ class Command(BaseCommand):
                     tags=self._tags_for(node),
                 )
 
+    def _collect(self):
+        """採集來源 pointing at the local simulators (docker compose service names by default)."""
+        env = os.environ.get
+        sources = [
+            (
+                "模擬 vCenter（vcsim）",
+                SourceKind.VCENTER,
+                env("SIM_VCSIM_ENDPOINT", "vcsim:8989"),
+                {"verify_tls": False},
+                "XCMDB_VCSIM",
+            ),
+            ("模擬 iDRAC（Redfish）", SourceKind.REDFISH, env("SIM_REDFISH_ENDPOINT", "http://redfish:8000"), {}, ""),
+            (
+                "模擬 AWS（moto）",
+                SourceKind.AWS,
+                env("SIM_MOTO_ENDPOINT", "http://moto:5000"),
+                {"regions": ["ap-northeast-1", "ap-southeast-1"]},
+                "XCMDB_MOTO",
+            ),
+            (
+                "模擬阿里雲",
+                SourceKind.ALIYUN,
+                env("SIM_ALIYUN_ENDPOINT", "http://aliyun-sim:9000"),
+                {"regions": ["cn-hongkong", "ap-southeast-1"], "account_id": "sim-aliyun-0001"},
+                "XCMDB_ALIYUN_SIM",
+            ),
+        ]
+        for name, kind, endpoint, config, cred in sources:
+            CollectSource.objects.create(name=name, kind=kind, endpoint=endpoint, config=config, credential_env=cred)
+        # One explicit rule to show rules win over tags: bastion hosts belong to 內部 IT / 機房網路 / prod.
+        AttributionRule.objects.create(
+            priority=10, match=RuleMatch.NAME_PREFIX, value="bastion-", node=self.env_nodes[("dc-net", "prod")]
+        )
+
     def _report(self):
         total = Resource.objects.count()
         unassigned = Resource.objects.filter(node=None).count()
@@ -395,7 +434,8 @@ class Command(BaseCommand):
                 f"完成：業務線節點 {BusinessNode.objects.count()}、機房 {IDC.objects.count()}、機櫃 {Rack.objects.count()}、"
                 f"實體設備 {Device.objects.count()}、ESXi {Hypervisor.objects.count()}、VM {VirtualMachine.objects.count()}、"
                 f"雲主機 {CloudInstance.objects.count()}、雲資料庫 {CloudDatabase.objects.count()}；"
-                f"資源合計 {total}，未歸屬 {unassigned}（{unassigned * 100 // max(total, 1)}%）"
+                f"資源合計 {total}，未歸屬 {unassigned}（{unassigned * 100 // max(total, 1)}%）；"
+                f"採集來源 {CollectSource.objects.count()}"
             )
         )
         self.stdout.write("示範帳號：" + "、".join(f"{u}（{d}）" for u, _, _, _, d in DEMO_USERS))
