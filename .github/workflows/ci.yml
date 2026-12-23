@@ -54,12 +54,12 @@ jobs:
       - run: pnpm vitest run
       - run: pnpm build-only
 
-  e2e:
+  verify:
+    # Same proof as `just verify`: fresh stack, doctor, API + browser journeys, DB read-back.
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up --build -d --wait
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -67,6 +67,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - working-directory: frontend
-        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm test:e2e
-      - if: failure()
-        run: docker compose logs
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - run: RUN_ID=ci scripts/verify.sh all
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-evidence
+          path: verify-evidence/ci

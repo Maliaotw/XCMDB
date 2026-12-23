@@ -45,3 +45,7 @@ lint:
 
 e2e:
     cd frontend && pnpm test:e2e
+
+# Prove it works end to end on a fresh, isolated stack; evidence in verify-evidence/<run>/
+verify:
+    scripts/verify.sh all

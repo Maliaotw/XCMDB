@@ -3,6 +3,11 @@ import { expect, test, type Page } from '@playwright/test'
 // Walks the phase-1 demo story on seeded data (see backend seed_demo).
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'xcmdb-demo'
 
+/** Evidence for scripts/verify.sh: screenshots land in EVIDENCE_DIR when it is set. */
+async function evidence(page: Page, name: string) {
+  if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/${name}.png` })
+}
+
 async function loginAs(page: Page, who: 'admin' | 'ops' | 'viewer') {
   await page.goto('/login')
   await page.getByTestId(`demo-${who}`).click()
@@ -18,11 +23,13 @@ test('ops only sees the 支付 line and can rack a server', async ({ page }) => 
   await expect(tree.getByText('支付', { exact: true })).toBeVisible()
   await expect(tree.getByText('會員', { exact: true })).toHaveCount(0)
   await expect(page.getByTestId('unassigned')).toHaveCount(0)
+  await evidence(page, 'ops-resources')
 
   await page.getByRole('menuitem', { name: '機房與機櫃' }).click()
   await page.getByTestId('rack-tpe-nh-A01').click()
   const rack = page.getByTestId('rack-elevation')
   await expect(rack.getByText('已佔用（不在你的範圍）').first()).toBeVisible()
+  await evidence(page, 'ops-rack-masked')
 
   // The seed keeps the top 2U of every rack free.
   await page.getByTestId('slot-41').click()
@@ -35,6 +42,7 @@ test('ops only sees the 支付 line and can rack a server', async ({ page }) => 
   await dialog.getByTestId('device-submit').click()
   await expect(page.getByText('已上架到')).toBeVisible()
   await expect(rack.getByText('pay-e2e-01')).toBeVisible()
+  await evidence(page, 'ops-rack-after-racking')
 
   // Take it back out so the test can run again.
   await rack.getByTestId('unit-41').getByRole('button', { name: '下架' }).click()
@@ -57,4 +65,5 @@ test('admin sees every line and the 未歸屬 bucket', async ({ page }) => {
   }
   await page.getByTestId('unassigned').click()
   await expect(page.getByTestId('resource-table').getByText('未歸屬').first()).toBeVisible()
+  await evidence(page, 'admin-unassigned')
 })

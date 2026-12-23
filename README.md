@@ -92,6 +92,15 @@ just test   # 後端 pytest（含每個 ViewSet 的範圍測試、U 位併發測
 just e2e    # Playwright，要先 docker compose up
 ```
 
+## 開發流程：做完要驗收
+
+這個 repo 用改寫自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)（Lauren Tan，MIT）的流程，寫在 [AGENTS.md](AGENTS.md)，Claude Code 和 Cursor 都會讀。重點：
+
+- 每個功能照固定步驟做：說清楚目標 → 先定資料形狀 → 先寫失敗的測試 → 實作 → 對抗審查 → 在真的介面上驗證 → 寫驗收紀錄。
+- 「做完」要有證據：`just verify` 會起一套隔離的乾淨環境，跑健康檢查、API 旅程、瀏覽器旅程和資料庫讀回，證據留在 `verify-evidence/`，最後清掉環境。
+- 驗收紀錄在 [docs/acceptance/](docs/acceptance/)，第一期的在 [phase-1.md](docs/acceptance/phase-1.md)。
+- 要用完整的 pstack 外掛：在 Claude Code 跑 `/plugin marketplace add cursor/plugins`，再 `/plugin install pstack@cursor-plugins`。
+
 ## 專案結構
 
 ```
@@ -112,6 +121,9 @@ frontend/
   src/stores/       登入者與權限
   src/views/        登入、儀表板、資源清單（業務線樹）、機房與機櫃、機櫃圖
 deploy/nginx/       同網域代理設定
+scripts/verify.sh   一鍵驗證（launch / doctor / drive / cleanup）
+.claude/skills/verify-xcmdb/  給 agent 的驗證說明與功能地圖（.cursor/skills 連到同一份）
+docs/acceptance/    驗收紀錄
 compose.yaml        本機一鍵啟動
 ```
 

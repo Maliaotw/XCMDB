@@ -1,0 +1,23 @@
+# XCMDB verification map
+
+The maintained source for what "works" means, from the user's side. Read this, then the feature file.
+
+## Baseline
+
+- Stack from `scripts/verify.sh launch` at `http://localhost:18080`, fresh database, seed `青石網路`: 592 resources, 54 未歸屬, 5 lines, 3 IDC, 12 racks.
+- Users (password `xcmdb-demo`): `admin` = admin @ company, `ops` = ops @ 支付, `viewer` = viewer @ company.
+- Restore what you change: reassignments go back, racked test devices are deleted by admin.
+
+## Features
+
+| ID | File | Checked by |
+| --- | --- | --- |
+| auth | [auth-session.md](auth-session.md) | verify_api.py |
+| scope | [scope.md](scope.md) | verify_api.py, e2e |
+| resources | [resource-list.md](resource-list.md) | verify_api.py, e2e |
+| assign | [assign.md](assign.md) | verify_api.py |
+| rack | [rack-elevation.md](rack-elevation.md) | verify_api.py, e2e |
+
+## Reporting
+
+Report each feature as verified, failed (with the command and output) or not reachable (with the unmet precondition). Never report an entry point as verified through a different one.
