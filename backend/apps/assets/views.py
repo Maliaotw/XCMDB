@@ -70,12 +70,11 @@ class RackViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class DeviceViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
-    """實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+    """實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。"""
 
-    Writes lock the racks involved first, so two people racking into the same rack are
-    validated one after the other: the loser gets the friendly 400 instead of racing the
-    exclusion constraint (which Postgres may resolve as a deadlock).
-    """
+    # Writes lock the racks involved first, so two people racking into the same rack are
+    # validated one after the other: the loser gets the friendly 400 instead of racing the
+    # exclusion constraint (which Postgres may resolve as a deadlock).
 
     queryset = Device.objects.select_related("rack__idc", "owner")
     serializer_class = DeviceSerializer
