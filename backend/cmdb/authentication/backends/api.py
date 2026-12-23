@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-#
 
+import hmac
 import uuid
 import time
+from django.conf import settings
 from django.utils.translation import ugettext as _
 from six import string_types
 from rest_framework import HTTP_HEADER_ENCODING
@@ -18,26 +20,31 @@ def get_request_date_header(request):
     return date
 
 
+def token_matches(expected, given):
+    """比對 token。沒有設定 token（空值）時一律拒絕，避免空字串被當成通行證。"""
+    if not expected or not given:
+        return False
+    return hmac.compare_digest(str(expected), str(given))
+
+
 class MyToken(authentication.TokenAuthentication):
-    token = 'HJHzo3YzElgZG2YtoBs62YMpYwguW0C8b8LJYJzcs'
+    """固定 API token，值從環境變數 API_TOKEN 讀取。"""
 
     def authenticate_credentials(self, key):
-        if self.token == key:
+        if token_matches(getattr(settings, 'API_TOKEN', ''), key):
             return ('my_api', key)
-        else:
-            raise exceptions.AuthenticationFailed(_('Invalid token.'))
+        raise exceptions.AuthenticationFailed(_('Invalid token.'))
 
 
 class WithBootstrapToken(permissions.BasePermission):
-    token = 'HJHzo3YzElgZG2YtoBs62YMpYwguW0C8b8LJYJzc'
+    """Jumpserver 等外部系統用的 token，值從環境變數 BOOTSTRAP_TOKEN 讀取。"""
 
     def has_permission(self, request, view):
         authorization = request.META.get('HTTP_AUTHORIZATION', '')
-        # print(authentication)
         if not authorization:
             return False
         request_bootstrap_token = authorization.split()[-1]
-        return self.token == request_bootstrap_token
+        return token_matches(getattr(settings, 'BOOTSTRAP_TOKEN', ''), request_bootstrap_token)
 
 
 class TokenAuthentication(authentication.BaseAuthentication):
