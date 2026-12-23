@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.db import transaction
 from django.db.models import Avg
@@ -18,7 +18,8 @@ from apps.rbac import services as rbac
 from apps.rbac.drf import ScopedViewSetMixin
 
 from . import services, signing
-from .auth import AgentSignatureAuthentication, IsAgent
+from .auth import AgentSignatureAuthentication, IsAgent, refused
+from .filters import AgentFilter
 from .models import HOST_KINDS, Agent, LoadSample
 from .serializers import (
     AgentCreatedSerializer,
@@ -57,7 +58,11 @@ class AgentReportView(APIView):
         agent: Agent = request.auth
         serializer = ReportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.record_report(agent, serializer.validated_data)
+        try:
+            services.record_report(agent, serializer.validated_data)
+        except services.AgentGone:
+            raise refused("這把金鑰已經撤銷或換過了") from None
+        agent.refresh_from_db()
         return Response({"state": services.state_of(agent), "interval": agent.interval})
 
 
@@ -75,7 +80,7 @@ class AgentViewSet(
     view_permission = "agent.view"
     change_permission = "agent.manage"
     queryset = Agent.objects.select_related("resource", "created_by")
-    filterset_fields = ["resource", "resource__kind", "resource__managed_state"]
+    filterset_class = AgentFilter
     search_fields = ["resource__name", "hostname", "key_id"]
     ordering_fields = ["resource__name", "last_seen_at", "created_at"]
     ordering = ["resource__name", "id"]
@@ -87,6 +92,10 @@ class AgentViewSet(
         if self.action == "retrieve":
             return AgentDetailSerializer
         return AgentSerializer
+
+    def get_queryset(self):
+        # agent.view shows a host's name, IP and line, so it never reaches further than resource.view.
+        return rbac.scoped(super().get_queryset(), self.request.user, "resource.view", "resource__node")
 
     def get_serializer(self, *args, **kwargs):
         serializer = super().get_serializer(*args, **kwargs)
@@ -162,7 +171,9 @@ class AgentViewSet(
         since = timezone.now() - timedelta(hours=hours)
         rows = (
             LoadSample.objects.filter(agent=agent, at__gte=since)
-            .annotate(bucket=Floor(Extract("at", "epoch") / bucket))
+            .annotate(
+                bucket=Floor(Extract("at", "epoch", tzinfo=UTC) / bucket)
+            )  # epoch of the instant, not of Taipei wall time
             .values("bucket")
             .annotate(
                 cpu_percent=Avg("cpu_percent"),

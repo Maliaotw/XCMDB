@@ -20,6 +20,7 @@ def refused(message: str) -> exceptions.AuthenticationFailed:
     return exceptions.AuthenticationFailed(message, code="agent_refused")
 
 
+TS_RE = re.compile(r"[0-9]{1,12}")  # ASCII digits only: str.isdigit() also takes "²", and int() then fails
 NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 
@@ -35,7 +36,7 @@ class AgentSignatureAuthentication(authentication.BaseAuthentication):
         ts = meta.get("HTTP_X_XCMDB_TIMESTAMP", "")
         nonce = meta.get("HTTP_X_XCMDB_NONCE", "")
         sig = meta.get("HTTP_X_XCMDB_SIGNATURE", "")
-        if not ts.isdigit() or not NONCE_RE.match(nonce) or not re.fullmatch(r"[0-9a-f]{64}", sig):
+        if not TS_RE.fullmatch(ts) or not NONCE_RE.match(nonce) or not re.fullmatch(r"[0-9a-f]{64}", sig):
             raise refused("簽章標頭不完整")
         skew = abs(time.time() - int(ts))
         if skew > settings.AGENT_MAX_SKEW_SECONDS:

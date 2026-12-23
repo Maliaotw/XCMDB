@@ -20,6 +20,6 @@ export interface DashboardSummary {
   by_kind: CountItem[];
   /** 90 天內過保的實體設備 */
   warranty_expiring: number;
-  /** 納管狀態：已納管、失聯、未納管 */
+  /** 主機（實體伺服器、VM、雲主機）的納管狀態：已納管、失聯、未納管 */
   by_managed: CountItem[];
 }

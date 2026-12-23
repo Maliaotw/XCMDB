@@ -26,7 +26,7 @@ const list = useAgentsList(params, { query: { placeholderData: keepPreviousData,
   <section class="card">
     <div class="card-head">
       <b>Agent</b>
-      <span class="muted">每台主機一把金鑰；5 分鐘（或兩倍回報間隔）沒回報就算失聯。要裝新的，到主機頁按「註冊 Agent」。</span>
+      <span class="muted">每台主機一把金鑰；超過門檻（預設 5 分鐘，或兩倍回報間隔，最多 15 分鐘）沒回報就算失聯。要裝新的，到主機頁按「註冊 Agent」。</span>
       <div class="grow" />
       <el-input v-model.lazy="q" :prefix-icon="Search" placeholder="主機名稱或 key" clearable style="width: 200px" />
       <el-select v-model="state" placeholder="納管狀態" clearable style="width: 130px" data-testid="agent-state-filter">

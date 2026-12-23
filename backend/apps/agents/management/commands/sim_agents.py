@@ -18,6 +18,13 @@ from apps.agents.sim import SimHost
 PATH = "/api/v1/agent/report"
 
 
+def _hosts(data: dict):
+    return [
+        (a["key_id"], a["secret"], SimHost(a["key_id"], a["resource"], a.get("mem_gb", 16), a.get("cpus", 8)))
+        for a in data["agents"]
+    ]
+
+
 class Command(BaseCommand):
     help = "替示範主機送模擬的 agent 回報（簽章、nonce 和真的 agent 一樣）"
 
@@ -28,6 +35,11 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true")
         parser.add_argument("--wait", type=int, default=300, help="等金鑰檔出現最多幾秒")
 
+    def _load(self, path: Path, server_override: str):
+        mtime = path.stat().st_mtime
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return (server_override or data["server"]).rstrip("/"), _hosts(data), mtime
+
     def handle(self, *args, **opts):
         path = Path(opts["credentials"])
         deadline = time.monotonic() + opts["wait"]
@@ -36,13 +48,8 @@ class Command(BaseCommand):
         if not path.exists():
             self.stderr.write(f"找不到 {path}")
             return
-        data = json.loads(path.read_text(encoding="utf-8"))
-        server = (opts["server"] or data["server"]).rstrip("/")
         interval = max(5, opts["interval"])
-        hosts = [
-            (a["key_id"], a["secret"], SimHost(a["key_id"], a["resource"], a.get("mem_gb", 16), a.get("cpus", 8)))
-            for a in data["agents"]
-        ]
+        server, hosts, loaded_at = self._load(path, opts["server"])
         self.stdout.write(f"模擬 {len(hosts)} 台 agent → {server}，每 {interval} 秒")
         session = requests.Session()
         rounds = 0
@@ -64,6 +71,10 @@ class Command(BaseCommand):
                 time.sleep(random.uniform(0, 0.05))
             rounds += 1
             self.stdout.write(f"第 {rounds} 輪：成功 {ok}、失敗 {failed}")
+            # A new seed writes new keys: pick them up instead of failing until someone restarts us.
+            if path.stat().st_mtime != loaded_at:
+                server, hosts, loaded_at = self._load(path, opts["server"])
+                self.stdout.write(f"金鑰檔換過了，重新載入 {len(hosts)} 台")
             if opts["once"]:
                 return
             time.sleep(max(1.0, interval - (time.monotonic() - start)))

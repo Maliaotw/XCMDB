@@ -5,8 +5,9 @@
 - 未納管 (unmanaged): no active agent, or a key was issued but the agent never reported
   (only vCenter / cloud / 人工 know about the host).
 
-The threshold is max(AGENT_LOST_SECONDS, 2 × the agent's own interval): an agent that reports
-every 5 minutes (the public demo) isn't marked lost between two reports.
+The threshold is max(AGENT_LOST_SECONDS, 2 × the agent's own interval), capped at
+AGENT_LOST_MAX_SECONDS: an agent that reports every 5 minutes (the public demo) isn't marked lost
+between two reports, and an agent can't claim a huge interval to stay 已納管 for hours after it died.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.db.models import DurationField, ExpressionWrapper, F, Value
-from django.db.models.functions import Greatest
+from django.db.models.functions import Greatest, Least
 from django.utils import timezone
 
 from apps.inventory.models import ManagedState, Resource
@@ -25,7 +26,8 @@ from .models import Agent, AgentNonce, LoadSample
 
 
 def lost_after(interval: int) -> timedelta:
-    return timedelta(seconds=max(settings.AGENT_LOST_SECONDS, 2 * int(interval or 0)))
+    window = min(2 * int(interval or 0), settings.AGENT_LOST_MAX_SECONDS)
+    return timedelta(seconds=max(settings.AGENT_LOST_SECONDS, window))
 
 
 def state_of(agent: Agent | None, now=None) -> str:
@@ -43,9 +45,19 @@ def _set_state(resource_ids, state: str) -> int:
     return Resource.objects.filter(pk__in=resource_ids).exclude(managed_state=state).update(managed_state=state)
 
 
+class AgentGone(Exception):
+    """The key was revoked or rotated while this report was in flight."""
+
+
 @transaction.atomic
 def record_report(agent: Agent, data: dict, now=None) -> LoadSample:
+    """Lock the agent row and check its key again: a revoke or re-register that happened after the
+    signature was checked must win (otherwise an in-flight report would leave the host 已納管)."""
     now = now or timezone.now()
+    fresh = Agent.objects.select_for_update().filter(pk=agent.pk).first()
+    if fresh is None or fresh.revoked_at is not None or fresh.key_id != agent.key_id:
+        raise AgentGone
+    agent = fresh
     load = data["load"]
     snapshot = dict(agent.snapshot or {})
     snapshot.update(
@@ -88,24 +100,39 @@ def record_report(agent: Agent, data: dict, now=None) -> LoadSample:
 
 
 def mark_lost(now=None) -> int:
-    """Every active agent past its threshold → its host is 失聯. Returns hosts changed."""
+    """Hosts whose active agent is past its threshold → 失聯; hosts with no active agent → 未納管.
+
+    One conditional UPDATE each, so a report that lands while the sweep runs can't be overwritten
+    with a 失聯 computed from the row as it was before the report."""
     now = now or timezone.now()
     threshold = ExpressionWrapper(
-        Greatest(Value(settings.AGENT_LOST_SECONDS), F("interval") * 2) * Value(timedelta(seconds=1)),
+        Greatest(
+            Value(settings.AGENT_LOST_SECONDS),
+            Least(F("agent__interval") * 2, Value(settings.AGENT_LOST_MAX_SECONDS)),
+        )
+        * Value(timedelta(seconds=1)),
         output_field=DurationField(),
     )
-    stale = (
-        Agent.objects.filter(revoked_at=None)
-        .annotate(threshold=threshold)
-        .filter(last_seen_at__lt=Value(now) - F("threshold"))
-        .values_list("resource_id", flat=True)
+    lost = (
+        Resource.objects.filter(agent__revoked_at=None, agent__last_seen_at__isnull=False)
+        .exclude(managed_state=ManagedState.LOST)
+        .alias(threshold=threshold)
+        .filter(agent__last_seen_at__lt=Value(now) - F("threshold"))
+        .update(managed_state=ManagedState.LOST)
     )
-    return _set_state(list(stale), ManagedState.LOST)
+    # Safety net: a host left 已納管 / 失聯 without an active agent (a revoke racing a report).
+    orphaned = (
+        Resource.objects.exclude(managed_state=ManagedState.UNMANAGED)
+        .exclude(agent__revoked_at=None, agent__last_seen_at__isnull=False)
+        .update(managed_state=ManagedState.UNMANAGED)
+    )
+    return lost + orphaned
 
 
+@transaction.atomic
 def revoke(agent: Agent, now=None) -> None:
+    Agent.objects.select_for_update().filter(pk=agent.pk).update(revoked_at=now or timezone.now())
     agent.revoked_at = now or timezone.now()
-    agent.save(update_fields=["revoked_at"])
     _set_state([agent.resource_id], ManagedState.UNMANAGED)
 
 

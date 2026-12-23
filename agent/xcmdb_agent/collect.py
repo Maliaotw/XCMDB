@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import platform
 import socket
@@ -17,14 +18,15 @@ class Collector:
         self._net = None  # (time, rx, tx) for rates
         psutil.cpu_percent(None)  # prime: the first call always returns 0.0
         for p in psutil.process_iter():
-            try:
+            with contextlib.suppress(psutil.Error):
                 p.cpu_percent(None)
-            except psutil.Error:
-                pass
 
     def hardware(self) -> dict:
-        disks = []
-        for part in psutil.disk_partitions(all=False)[:32]:
+        disks, devices = [], set()
+        for part in psutil.disk_partitions(all=False)[:64]:
+            if part.device in devices or len(disks) >= 32:  # bind mounts repeat the same device
+                continue
+            devices.add(part.device)
             try:
                 disks.append({"mount": part.mountpoint[:255], "total": psutil.disk_usage(part.mountpoint).total})
             except OSError:
@@ -122,7 +124,9 @@ class Collector:
                     except psutil.Error:
                         names[c.pid] = ""
                 name = names[c.pid]
-            out.append({"proto": proto, "address": c.laddr.ip[:64], "port": c.laddr.port, "pid": c.pid, "process": name})
+            out.append(
+                {"proto": proto, "address": c.laddr.ip[:64], "port": c.laddr.port, "pid": c.pid, "process": name}
+            )
         out.sort(key=lambda r: (r["port"], r["proto"]))
         return out[:200]
 

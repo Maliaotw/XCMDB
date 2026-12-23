@@ -7,12 +7,14 @@ from .models import HOST_KINDS, Agent
 
 # --------------------------------------------------------------------------- agent → XCMDB (input)
 _name = {"max_length": 64, "allow_blank": True}
+BIGINT_MAX = 2**63 - 1  # the columns' limits: a bigger number must be a 400, not a 500
+INT_MAX = 2**31 - 1
 
 
 class DiskSerializer(serializers.Serializer):
     mount = serializers.CharField(max_length=255)
-    total = serializers.IntegerField(min_value=0)
-    used = serializers.IntegerField(min_value=0, required=False)
+    total = serializers.IntegerField(min_value=0, max_value=BIGINT_MAX)
+    used = serializers.IntegerField(min_value=0, max_value=BIGINT_MAX, required=False)
     percent = serializers.FloatField(min_value=0, max_value=100, required=False)
 
 
@@ -28,7 +30,7 @@ class HardwareSerializer(serializers.Serializer):
     arch = serializers.CharField(max_length=32, allow_blank=True, required=False)
     cpu_model = serializers.CharField(max_length=128, allow_blank=True, required=False)
     cpu_count = serializers.IntegerField(min_value=1, max_value=4096, required=False)
-    mem_total = serializers.IntegerField(min_value=0, required=False)
+    mem_total = serializers.IntegerField(min_value=0, max_value=BIGINT_MAX, required=False)
     disks = DiskSerializer(many=True, required=False, max_length=32)
     nics = NicSerializer(many=True, required=False, max_length=32)
 
@@ -38,32 +40,32 @@ class LoadSerializer(serializers.Serializer):
     load1 = serializers.FloatField(min_value=0, max_value=100000)
     load5 = serializers.FloatField(min_value=0, max_value=100000)
     load15 = serializers.FloatField(min_value=0, max_value=100000)
-    mem_total = serializers.IntegerField(min_value=1)
-    mem_used = serializers.IntegerField(min_value=0)
+    mem_total = serializers.IntegerField(min_value=1, max_value=BIGINT_MAX)
+    mem_used = serializers.IntegerField(min_value=0, max_value=BIGINT_MAX)
     mem_percent = serializers.FloatField(min_value=0, max_value=100)
     disk_percent = serializers.FloatField(min_value=0, max_value=100, required=False, allow_null=True)
     disks = DiskSerializer(many=True, required=False, max_length=32)
     net_rx_bps = serializers.FloatField(min_value=0, required=False, allow_null=True)
     net_tx_bps = serializers.FloatField(min_value=0, required=False, allow_null=True)
-    process_count = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    process_count = serializers.IntegerField(min_value=0, max_value=INT_MAX, required=False, allow_null=True)
 
 
 class ProcessSerializer(serializers.Serializer):
     """No command line on purpose: arguments often carry passwords and tokens."""
 
-    pid = serializers.IntegerField(min_value=0)
+    pid = serializers.IntegerField(min_value=0, max_value=INT_MAX)
     name = serializers.CharField(**_name)
     user = serializers.CharField(max_length=64, allow_blank=True, required=False)
     cpu_percent = serializers.FloatField(min_value=0, max_value=100000)
     mem_percent = serializers.FloatField(min_value=0, max_value=100)
-    rss = serializers.IntegerField(min_value=0, required=False)
+    rss = serializers.IntegerField(min_value=0, max_value=BIGINT_MAX, required=False)
 
 
 class ListenSerializer(serializers.Serializer):
     proto = serializers.ChoiceField(choices=["tcp", "tcp6", "udp", "udp6"])
     address = serializers.CharField(max_length=64)
     port = serializers.IntegerField(min_value=0, max_value=65535)
-    pid = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    pid = serializers.IntegerField(min_value=0, max_value=INT_MAX, required=False, allow_null=True)
     process = serializers.CharField(**_name, required=False)
 
 

@@ -12,9 +12,15 @@ export interface DiskRequest {
      * @maxLength 255
      */
   mount: string;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 9223372036854776000
+     */
   total: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 9223372036854776000
+     */
   used?: number;
   /**
      * @minimum 0

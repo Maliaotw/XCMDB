@@ -118,3 +118,61 @@ def test_links_enforce_one_cable_per_port(world, net):
         Link.objects.create(a=net["tor"], a_port="Eth1/1", b=world.orphan_srv, b_port="eth0")
     with pytest.raises(IntegrityError), transaction.atomic():
         Link.objects.create(a=world.pay_srv, a_port="x", b=world.pay_srv, b_port="y")
+
+
+@pytest.fixture
+def member_owned(world):
+    """A vCenter and a cloud account that 會員's own collect source brought in, with 支付 resources on them."""
+    from apps.cloud.models import VPC, CloudAccount, CloudInstance, CloudRegion, Provider
+    from apps.collect.models import CollectSource, SourceKind
+    from apps.virtualization.models import Cluster, Hypervisor, VCenter, VirtualMachine
+
+    vc = VCenter.objects.create(name="member-vc-secret", host="x")
+    cl = Cluster.objects.create(vcenter=vc, name="member-cluster-secret")
+    hv = Hypervisor.objects.create(cluster=cl, name="member-esxi-secret", ip="10.9.9.9")
+    VirtualMachine.objects.create(name="pay-vm-on-member-vc", uuid="u-9", hypervisor=hv, node=world.pay_prod)
+    acct = CloudAccount.objects.create(provider=Provider.AWS, name="member-aws-secret", account_id="9")
+    region = CloudRegion.objects.create(account=acct, code="us-west-2")
+    vpc = VPC.objects.create(region=region, vpc_id="vpc-9", name="member-vpc-secret", cidr="10.9.0.0/16")
+    CloudInstance.objects.create(
+        region=region,
+        vpc=vpc,
+        name="pay-ec2-on-member-acct",
+        instance_id="i-9",
+        instance_type="t3",
+        node=world.pay_prod,
+    )
+    CollectSource.objects.create(name="member-vc", kind=SourceKind.VCENTER, node=world.member, vcenter=vc)
+    CollectSource.objects.create(name="member-aws", kind=SourceKind.AWS, node=world.member, cloud_account=acct)
+
+
+@pytest.mark.parametrize("view", ["business", "virtualization", "cloud"])
+def test_another_lines_platform_stays_hidden_but_your_resources_on_it_stay(world, api, member_owned, view):
+    """Review: the business view printed the hidden ESXi's name and IP; the other two dropped your hosts."""
+    data = topo(api, world.users.ops_pay, view)
+    raw = json.dumps(data, ensure_ascii=False)
+    for leak in (
+        "member-esxi-secret",
+        "10.9.9.9",
+        "member-aws-secret",
+        "member-vpc-secret",
+        "member-cluster-secret",
+        "member-vc-secret",
+    ):
+        assert leak not in raw
+    mine = {"business": {"pay-vm-on-member-vc", "pay-ec2-on-member-acct"}, "virtualization": {"pay-vm-on-member-vc"}}
+    assert mine.get(view, {"pay-ec2-on-member-acct"}) <= labels(data)
+    assert any(n["type"] == "masked" for n in data["nodes"])
+    everything = json.dumps(topo(api, world.users.admin, "business"), ensure_ascii=False)
+    assert "member-esxi-secret" in everything and "member-aws-secret" in everything
+
+
+def test_racks_need_idc_view(world, api):
+    from apps.rbac.models import Permission, Role, RoleBinding
+
+    role = Role.objects.create(code="res-only", name="resources only")
+    role.permissions.set(Permission.objects.filter(code__in=["resource.view", "business.view"]))
+    RoleBinding.objects.create(user=world.users.nobody, role=role, node=world.root)
+    data = topo(api, world.users.nobody, "business")
+    assert "IDC-1 A01" not in labels(data)
+    assert "機櫃" in labels(data)

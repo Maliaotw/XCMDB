@@ -28,9 +28,15 @@ export interface LoadRequest {
      * @maximum 100000
      */
   load15: number;
-  /** @minimum 1 */
+  /**
+     * @minimum 1
+     * @maximum 9223372036854776000
+     */
   mem_total: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 9223372036854776000
+     */
   mem_used: number;
   /**
      * @minimum 0
@@ -56,6 +62,7 @@ export interface LoadRequest {
   net_tx_bps?: number | null;
   /**
      * @minimum 0
+     * @maximum 2147483647
      * @nullable
      */
   process_count?: number | null;

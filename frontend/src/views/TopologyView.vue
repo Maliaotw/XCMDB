@@ -30,15 +30,18 @@ const auth = useAuthStore()
 const tree = useBusinessTree()
 const idcs = useIdcsList({ page_size: 100 }, { query: { enabled: computed(() => auth.can('idc.view')) } })
 
-const view = ref<View>((route.query.view as View) || 'business')
+const asView = (v: unknown): View => (VIEWS.some((x) => x.value === v) ? (v as View) : 'business')
+const view = ref<View>(asView(route.query.view))
 const node = ref<number | null>(route.query.node ? Number(route.query.node) : null)
 const idc = ref<number | null>(route.query.idc ? Number(route.query.idc) : null)
 
-// The whole company in the business view is ~700 nodes: start from the first line you can see.
+// The whole company in the business view is ~700 nodes: start from the first line you can see,
+// whether you land on the page or switch to the tab (the filter stays clearable).
 watch(
-  () => tree.nodes.value,
-  (roots) => {
-    if (node.value !== null || route.query.node || view.value !== 'business') return
+  [() => tree.nodes.value, view],
+  ([roots, v], [, before]) => {
+    if (v !== 'business' || node.value !== null) return
+    if (before === undefined && route.query.node) return
     const first = roots[0]?.children?.[0]
     if (first) node.value = (first as { id: number }).id
   },
@@ -173,6 +176,7 @@ const hint = computed(() => VIEWS.find((v) => v.value === view.value)?.hint)
         {{ nodes.length }} 個節點 · {{ layoutMs ?? '…' }} ms（排版 {{ elkMs ?? '…' }}）
       </span>
     </div>
+    <el-alert v-if="topo.isError.value" type="error" :closable="false" title="拓樸圖載入失敗，請重新整理再試一次。" />
     <el-alert v-if="topo.data.value?.truncated" type="warning" :closable="false" title="節點太多，只畫了前 2000 個；請用業務線或機房篩選。" />
     <div v-loading="(topo.isLoading.value && !nodes.length) || drawing" class="canvas" data-testid="topo-canvas">
       <VueFlow

@@ -117,21 +117,25 @@ _SAMPLE_FIELDS = (
 
 
 def _write_credentials(creds: dict) -> None:
+    """One directory per reader, files 0600: each fake host mounts only its own directory (compose
+    `volume.subpath`), and only agent-sim sees the simulated hosts' keys."""
     out = settings.AGENT_CREDENTIALS_DIR
     if not out:
         return
     path = Path(out)
-    path.mkdir(parents=True, exist_ok=True)
     server = os.environ.get("AGENT_SERVER_URL", "http://web")
     for item in creds["real"]:
-        _dump(path / f"{item['resource']}.json", {"server": server, **item})
-    _dump(path / "sim.json", {"server": os.environ.get("AGENT_SIM_SERVER_URL", server), "agents": creds["sim"]})
+        _dump(path / "hosts" / item["resource"] / "agent.json", {"server": server, **item})
+    _dump(path / "sim" / "sim.json", {"server": os.environ.get("AGENT_SIM_SERVER_URL", server), "agents": creds["sim"]})
 
 
 def _dump(file: Path, data) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(file.parent, 0o700)
     tmp = file.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.chmod(tmp, 0o644)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=2))
     tmp.replace(file)  # atomic: a reader never sees half a file
 
 

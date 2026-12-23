@@ -243,12 +243,15 @@ CONFIG_RENDER_TIMEOUT = env.float("CONFIG_RENDER_TIMEOUT", default=5.0)
 CONFIG_RENDER_MEMORY_MB = env.int("CONFIG_RENDER_MEMORY_MB", default=256)
 
 # --- Agent 回報（phase 5）: HMAC-signed reports, 納管狀態, 7 days of load ----------------------------
-#: each agent's secret is HMAC(AGENT_MASTER_KEY, key id + salt); defaults to SECRET_KEY
+#: each agent's secret is HMAC(AGENT_MASTER_KEY, key id + salt); defaults to SECRET_KEY. Set it (and keep
+#: it out of the database) anywhere public: whoever has both the database and this key can forge reports.
 AGENT_MASTER_KEY = env("AGENT_MASTER_KEY", default="")
 #: a report whose timestamp is further than this from the server clock is refused (and so is a replay)
 AGENT_MAX_SKEW_SECONDS = env.int("AGENT_MAX_SKEW_SECONDS", default=300)
 #: 失聯 after max(this, 2 × the agent's interval) without a report
 AGENT_LOST_SECONDS = env.int("AGENT_LOST_SECONDS", default=300)
+#: …but never longer than this, whatever interval an agent reports
+AGENT_LOST_MAX_SECONDS = env.int("AGENT_LOST_MAX_SECONDS", default=900)
 AGENT_HISTORY_DAYS = env.int("AGENT_HISTORY_DAYS", default=7)
 AGENT_MAX_BODY_BYTES = env.int("AGENT_MAX_BODY_BYTES", default=256 * 1024)
 #: seed_demo writes the demo agents' credentials here (a volume the fake hosts and agent-sim read)

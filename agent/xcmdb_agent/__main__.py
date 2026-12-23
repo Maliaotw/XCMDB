@@ -39,8 +39,15 @@ class Credentials:
 def load_credentials(path: str | None) -> Credentials | None:
     data: dict = {}
     if path and os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError) as exc:  # half-written, corrupt or unreadable: treat as missing
+            log.warning("金鑰檔讀不了：%s（%s）", path, exc)
+            data = {}
+        if not isinstance(data, dict):
+            log.warning("金鑰檔格式不對：%s", path)
+            data = {}
     server = os.environ.get("XCMDB_SERVER") or data.get("server")
     key_id = os.environ.get("XCMDB_KEY_ID") or data.get("key_id")
     secret = os.environ.get("XCMDB_SECRET") or data.get("secret")
@@ -87,8 +94,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--credentials", default=os.environ.get("XCMDB_CREDENTIALS", "/etc/xcmdb/agent.json"))
     parser.add_argument("--interval", type=int, default=int(os.environ.get("XCMDB_INTERVAL", "60")))
     parser.add_argument("--once", action="store_true", help="回報一次就結束（成功回 0）")
-    parser.add_argument("--wait-credentials", type=int, default=int(os.environ.get("XCMDB_WAIT_CREDENTIALS", "0")),
-                        help="等金鑰檔出現最多幾秒（容器啟動時用）")
+    parser.add_argument(
+        "--wait-credentials",
+        type=int,
+        default=int(os.environ.get("XCMDB_WAIT_CREDENTIALS", "0")),
+        help="等金鑰檔出現最多幾秒（容器啟動時用）",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("XCMDB_LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -110,7 +121,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             resp = agent.send(agent.build())
             if resp.status_code == 200:
-                log.info("回報成功：%s", resp.json().get("state"))
+                try:
+                    state = resp.json().get("state")
+                except (ValueError, AttributeError):
+                    state = "?（回應不是 JSON，可能是代理伺服器的頁面）"
+                log.info("回報成功：%s", state)
                 backoff = 5
                 if args.once:
                     return 0

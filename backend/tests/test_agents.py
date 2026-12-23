@@ -302,3 +302,83 @@ def test_dashboard_counts_managed_state_in_scope(world, api, pay_agent):
         c["key"]: c["count"] for c in api(world.users.admin).get("/api/v1/dashboard/summary").json()["by_managed"]
     }
     assert mine["managed"] == 1 and everyone["managed"] == 2
+
+
+# ----------------------------------------------------------------------------- review fixes (phase 5)
+def test_samples_are_at_the_right_instant(world, api, pay_agent):
+    """Review: EXTRACT(EPOCH) ran on Taipei wall time, so every point was 8 hours in the future."""
+    post_signed(api(), pay_agent["key_id"], pay_agent["secret"], report())
+    out = api(world.users.ops_pay).get(f"/api/v1/agents/{pay_agent['id']}/samples?hours=1").json()
+    from datetime import datetime
+
+    last = datetime.fromisoformat(out["points"][-1]["at"])
+    assert abs((timezone.now() - last).total_seconds()) <= out["bucket_seconds"]
+
+
+@pytest.mark.parametrize("ts", ["9" * 5000, "²", "١٢٣", "-1", "1.5"])
+def test_odd_timestamps_are_a_401_not_a_500(api, pay_agent, ts):
+    body = json.dumps(report()).encode()
+    hdrs = signing.sign_headers(pay_agent["key_id"], pay_agent["secret"], "POST", URL, body)
+    hdrs[signing.HEADER_TS] = ts
+    resp, _ = post_signed(api(), None, None, None, headers=hdrs, raw=body)
+    assert resp.status_code == 401
+
+
+def test_revoke_while_a_report_is_in_flight_wins(world, api, pay_agent):
+    agent = Agent.objects.get(pk=pay_agent["id"])  # what the auth class handed the view
+    services.revoke(Agent.objects.get(pk=agent.pk))
+    with pytest.raises(services.AgentGone):
+        services.record_report(agent, report())
+    world.pay_srv.refresh_from_db()
+    assert world.pay_srv.managed_state == ManagedState.UNMANAGED
+
+
+def test_reregister_while_an_old_report_is_in_flight_wins(world, api, pay_agent):
+    old = Agent.objects.get(pk=pay_agent["id"])
+    api(world.users.ops_pay).delete(f"/api/v1/agents/{old.pk}")
+    register(api, world.users.ops_pay, world.pay_srv)
+    with pytest.raises(services.AgentGone):
+        services.record_report(old, report(hostname="OLD-HOST"))
+    fresh = Agent.objects.get(pk=old.pk)
+    assert fresh.last_seen_at is None and fresh.hostname == ""
+
+
+def test_sweeper_puts_hosts_without_an_active_agent_back_to_unmanaged(world):
+    Resource.objects.filter(pk=world.pay_srv.pk).update(managed_state=ManagedState.MANAGED)
+    services.mark_lost()
+    world.pay_srv.refresh_from_db()
+    assert world.pay_srv.managed_state == ManagedState.UNMANAGED
+
+
+def test_huge_numbers_are_a_400(api, pay_agent):
+    for load in ({"mem_total": 10**20, "mem_used": 1}, {"process_count": 2**31}):
+        resp, _ = post_signed(
+            api(), pay_agent["key_id"], pay_agent["secret"], report(load={**report()["load"], **load})
+        )
+        assert resp.status_code == 400
+
+
+def test_an_agent_cannot_stay_managed_for_hours_by_claiming_a_long_interval(world, api, pay_agent):
+    post_signed(api(), pay_agent["key_id"], pay_agent["secret"], report(interval=3600))
+    now = timezone.now()
+    assert services.mark_lost(now + timedelta(minutes=14)) == 0
+    assert services.mark_lost(now + timedelta(minutes=16)) == 1
+
+
+def test_resource_filter_is_not_an_existence_oracle(world, api):
+    register(api, world.users.admin, world.member_srv)
+    ops = api(world.users.ops_pay)
+    hidden = ops.get(f"/api/v1/agents?resource={world.member_srv.pk}")
+    missing = ops.get("/api/v1/agents?resource=999999")
+    assert hidden.status_code == missing.status_code == 200
+    assert hidden.json()["count"] == missing.json()["count"] == 0
+
+
+def test_agent_view_never_reaches_further_than_resource_view(world, api):
+    from apps.rbac.models import Permission, Role, RoleBinding
+
+    register(api, world.users.admin, world.member_srv)
+    role = Role.objects.create(code="agent-only", name="agent only")
+    role.permissions.set(Permission.objects.filter(code="agent.view"))
+    RoleBinding.objects.create(user=world.users.nobody, role=role, node=world.root)
+    assert api(world.users.nobody).get("/api/v1/agents").json()["count"] == 0

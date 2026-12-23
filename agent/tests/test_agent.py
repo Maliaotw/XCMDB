@@ -48,3 +48,15 @@ def test_missing_credentials_exit_2(tmp_path, monkeypatch):
     assert main(["--credentials", str(tmp_path / "nope.json"), "--once"]) == 2
     (tmp_path / "c.json").write_text(json.dumps({"server": "http://127.0.0.1:9", "key_id": "k", "secret": "s"}))
     assert main(["--credentials", str(tmp_path / "c.json"), "--once"]) == 1  # nothing listens on :9
+
+
+def test_bad_credentials_files_are_treated_as_missing(tmp_path, monkeypatch):
+    for k in ("XCMDB_SERVER", "XCMDB_KEY_ID", "XCMDB_SECRET"):
+        monkeypatch.delenv(k, raising=False)
+    from xcmdb_agent.__main__ import load_credentials
+
+    (tmp_path / "half.json").write_text('{"server": "http://x", "key')
+    (tmp_path / "list.json").write_text("[1, 2]")
+    assert load_credentials(str(tmp_path / "half.json")) is None
+    assert load_credentials(str(tmp_path / "list.json")) is None
+    assert main(["--credentials", str(tmp_path / "half.json"), "--once"]) == 2

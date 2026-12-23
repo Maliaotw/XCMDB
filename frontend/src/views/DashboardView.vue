@@ -46,7 +46,7 @@ function openLine(node: number) {
       <el-card shadow="never" class="row" data-testid="managed-card">
         <div class="managed-head">
           <b>納管狀態</b>
-          <span class="muted small">agent 5 分鐘內有回報＝已納管；裝了但沒回報＝失聯；沒裝＝未納管</span>
+          <span class="muted small">只算主機（實體伺服器、VM、雲主機）。agent 在門檻內（預設 5 分鐘）有回報＝已納管；回報過、後來沒聲音＝失聯；沒裝或還沒回報過＝未納管</span>
         </div>
         <div class="managed">
           <div

@@ -58,7 +58,7 @@ paths:
       - in: query
         name: resource
         schema:
-          type: integer
+          type: number
       - in: query
         name: resource__kind
         schema:
@@ -6357,7 +6357,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CountItem'
-          description: 納管狀態：已納管、失聯、未納管
+          description: 主機（實體伺服器、VM、雲主機）的納管狀態：已納管、失聯、未納管
       required:
       - by_kind
       - by_line
@@ -6614,10 +6614,14 @@ components:
           maxLength: 255
         total:
           type: integer
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         used:
           type: integer
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         percent:
           type: number
           format: double
@@ -6700,7 +6704,9 @@ components:
           minimum: 1
         mem_total:
           type: integer
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         disks:
           type: array
           items:
@@ -7233,6 +7239,7 @@ components:
           minimum: 0
         pid:
           type: integer
+          maximum: 2147483647
           minimum: 0
           nullable: true
         process:
@@ -7257,6 +7264,7 @@ components:
           minimum: 0
         pid:
           type: integer
+          maximum: 2147483647
           minimum: 0
           nullable: true
         process:
@@ -7326,10 +7334,14 @@ components:
           minimum: 0
         mem_total:
           type: integer
+          maximum: 9223372036854775807
           minimum: 1
+          format: int64
         mem_used:
           type: integer
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         mem_percent:
           type: number
           format: double
@@ -7357,6 +7369,7 @@ components:
           nullable: true
         process_count:
           type: integer
+          maximum: 2147483647
           minimum: 0
           nullable: true
       required:
@@ -8465,6 +8478,7 @@ components:
       properties:
         pid:
           type: integer
+          maximum: 2147483647
           minimum: 0
         name:
           type: string
@@ -8484,7 +8498,9 @@ components:
           minimum: 0
         rss:
           type: integer
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - cpu_percent
       - mem_percent
@@ -8497,6 +8513,7 @@ components:
       properties:
         pid:
           type: integer
+          maximum: 2147483647
           minimum: 0
         name:
           type: string
@@ -8516,7 +8533,9 @@ components:
           minimum: 0
         rss:
           type: integer
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - cpu_percent
       - mem_percent

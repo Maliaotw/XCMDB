@@ -22,7 +22,10 @@ export interface HardwareRequest {
      * @maximum 4096
      */
   cpu_count?: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 9223372036854776000
+     */
   mem_total?: number;
   disks?: DiskRequest[];
   nics?: NicRequest[];

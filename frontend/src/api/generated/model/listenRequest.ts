@@ -21,6 +21,7 @@ export interface ListenRequest {
   port: number;
   /**
      * @minimum 0
+     * @maximum 2147483647
      * @nullable
      */
   pid?: number | null;

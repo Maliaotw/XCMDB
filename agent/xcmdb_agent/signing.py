@@ -1,6 +1,6 @@
 """Request signing. Must match backend/apps/agents/signing.py (a backend test checks a fixed vector).
 
-    signature = HMAC-SHA256(secret, METHOD \\n PATH \\n TIMESTAMP \\n NONCE \\n sha256(body))
+signature = HMAC-SHA256(secret, METHOD \\n PATH \\n TIMESTAMP \\n NONCE \\n sha256(body))
 """
 
 from __future__ import annotations

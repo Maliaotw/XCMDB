@@ -10,7 +10,10 @@
  * No command line on purpose: arguments often carry passwords and tokens.
  */
 export interface ProcessRequest {
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
   pid: number;
   /** @maxLength 64 */
   name: string;
@@ -26,6 +29,9 @@ export interface ProcessRequest {
      * @maximum 100
      */
   mem_percent: number;
-  /** @minimum 0 */
+  /**
+     * @minimum 0
+     * @maximum 9223372036854776000
+     */
   rss?: number;
 }

@@ -50,6 +50,14 @@ const canManage = computed(() => auth.canOnNode('agent.manage', resource.data.va
 const isHost = computed(() => HOST_KINDS.has(resource.data.value?.kind ?? ''))
 
 const points = computed(() => samples.data.value?.points ?? [])
+// The window is [now − hours, now], re-read whenever the samples refresh.
+const windowTo = computed(() => (samples.dataUpdatedAt.value || Date.now()))
+const windowFrom = computed(() => windowTo.value - hours.value * 3600_000)
+const bucket = computed(() => samples.data.value?.bucket_seconds ?? 60)
+const lostAfter = computed(() => {
+  const s = detail.data.value?.lost_after_seconds ?? 300
+  return s < 120 ? `${s} 秒` : `${Math.round(s / 60)} 分鐘`
+})
 const times = computed(() => points.value.map((p) => p.at))
 const pct = (v: number) => `${v.toFixed(0)}%`
 const charts = computed(() => [
@@ -124,12 +132,13 @@ async function copy() {
       </div>
       <div v-if="agentRow && active" class="facts" data-testid="agent-facts">
         <span>最後回報：<b>{{ fmtAgo(agentRow.last_seen_at) }}</b>（{{ fmtTime(agentRow.last_seen_at) }}）</span>
-        <span>每 {{ agentRow.interval }} 秒回報；超過 {{ Math.round((detail.data.value?.lost_after_seconds ?? 300) / 60) }} 分鐘沒回報算失聯</span>
+        <span>每 {{ agentRow.interval }} 秒回報；超過 {{ lostAfter }}沒回報算失聯</span>
         <span>Agent {{ agentRow.agent_version || '—' }} · 主機名稱 {{ agentRow.hostname || '—' }} · <span class="mono">{{ agentRow.key_id }}</span></span>
       </div>
+      <el-alert v-else-if="resource.isError.value" type="error" :closable="false" data-testid="host-missing" title="找不到這台主機，或它不在你的範圍裡" />
       <el-alert v-else-if="!canView" type="info" :closable="false" title="你沒有檢視 agent 負載的權限（agent.view）" />
-      <el-alert v-else-if="!isHost" type="info" :closable="false" title="這類資源不跑 agent：只有實體機、VM 和雲主機能裝" />
-      <el-alert v-else type="info" :closable="false" data-testid="no-agent" title="這台主機沒有裝 agent（未納管）：只有 vCenter、雲端或人工知道它。" />
+      <el-alert v-else-if="resource.data.value && !isHost" type="info" :closable="false" title="這類資源不跑 agent：只有實體機、VM 和雲主機能裝" />
+      <el-alert v-else-if="resource.data.value" type="info" :closable="false" data-testid="no-agent" title="這台主機沒有裝 agent（未納管）：只有 vCenter、雲端或人工知道它。" />
     </section>
 
     <el-dialog :model-value="!!created" title="Agent 金鑰（只顯示這一次）" width="620px" @close="created = null">
@@ -145,9 +154,10 @@ async function copy() {
       <section class="card">
         <div class="card-head">
           <b>負載</b>
-          <span v-if="load" class="muted">
+          <span v-if="!active" class="muted" data-testid="history-note">這台主機目前沒有有效的 agent，下面是之前回報的紀錄（保留 7 天）。</span>
+          <span v-else-if="load" class="muted">
             目前 CPU {{ load.cpu_percent?.toFixed(0) }}%、記憶體 {{ load.mem_percent?.toFixed(0) }}%（{{ fmtBytes(load.mem_used) }} / {{ fmtBytes(load.mem_total) }}）、
-            根目錄 {{ load.disk_percent?.toFixed(0) ?? '—' }}%、{{ load.process_count ?? '—' }} 個進程
+            根目錄 {{ load.disk_percent == null ? '—' : `${load.disk_percent.toFixed(0)}%` }}、{{ load.process_count ?? '—' }} 個進程
           </span>
           <div class="grow" />
           <el-radio-group v-model="hours" size="small" data-testid="hours">
@@ -158,12 +168,23 @@ async function copy() {
           </el-radio-group>
         </div>
         <div class="charts" v-loading="samples.isLoading.value">
-          <LineChart v-for="c in charts" :key="c.title" :title="c.title" :times="times" :series="c.series" :max="c.max" :format="c.format" />
+          <LineChart
+            v-for="c in charts"
+            :key="c.title"
+            :title="c.title"
+            :times="times"
+            :series="c.series"
+            :max="c.max"
+            :format="c.format"
+            :from="windowFrom"
+            :to="windowTo"
+            :bucket-seconds="bucket"
+          />
         </div>
         <div class="muted small">負載只保留 7 天；長期趨勢和告警交給 Prometheus 或 Zabbix。</div>
       </section>
 
-      <div class="two">
+      <div v-if="active" class="two">
         <section class="card">
           <div class="card-head"><b>前 20 個進程</b><span class="muted">依 CPU 排序；不收命令列參數（常帶密碼）</span></div>
           <el-table :data="detail.data.value?.processes ?? []" size="small" max-height="420" data-testid="processes">
@@ -186,7 +207,7 @@ async function copy() {
         </section>
       </div>
 
-      <section v-if="hw" class="card">
+      <section v-if="hw && active" class="card">
         <div class="card-head"><b>硬體與系統</b><span class="muted">每 10 分鐘更新（{{ fmtTime(detail.data.value?.hardware_at) }}）</span></div>
         <el-descriptions :column="3" size="small" border>
           <el-descriptions-item label="作業系統">{{ hw.os }}</el-descriptions-item>

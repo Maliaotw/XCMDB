@@ -40,6 +40,7 @@ class NodeType(models.TextChoices):
 
 
 MASKED_LABEL = "範圍外的設備"
+MASKED_PLATFORM = "範圍外的平台"
 
 
 @dataclass
@@ -102,6 +103,10 @@ class Builder:
         self.scope = rbac.scope_for(user, "resource.view")
         self.filter_node = node
         self.idc_id = idc_id
+        # Platform objects a line's own collect source brought in carry that line's names: hide them.
+        self.hidden_vc = set(line_owned_hidden(user, "vcenter"))
+        self.hidden_acct = set(line_owned_hidden(user, "cloud_account"))
+        self.can_see_racks = rbac.has_any(user, "idc.view")
 
     # ------------------------------------------------------------------ helpers
     def resources(self, qs):
@@ -116,7 +121,12 @@ class Builder:
         return self.filter_node is not None or not self.scope.everything
 
     def rack_node(self, g: Graph, rack: Rack) -> str:
+        if not self.can_see_racks:  # the 機櫃 pages need idc.view, so the graph does too
+            return g.node(f"rack:{rack.pk}", "rack", "機櫃")
         return g.node(f"rack:{rack.pk}", "rack", f"{rack.idc.name} {rack.name}", sublabel=f"{rack.height}U")
+
+    def hidden_node(self, g: Graph, key: str) -> str:
+        return g.node(f"masked:{key}", "masked", MASKED_PLATFORM)
 
     # ------------------------------------------------------------------ 網路
     def network(self) -> Graph:
@@ -167,15 +177,15 @@ class Builder:
     # ------------------------------------------------------------------ 虛擬化
     def virtualization(self) -> Graph:
         g = Graph("virtualization")
-        hidden = set(line_owned_hidden(self.user, "vcenter"))
-        vms = list(
-            self.resources(VirtualMachine.objects.exclude(hypervisor__cluster__vcenter__in=hidden)).select_related(
-                "hypervisor"
-            )
-        )
+        hidden = self.hidden_vc
+        vms = list(self.resources(VirtualMachine.objects.all()).select_related("hypervisor__cluster"))
         by_hv: dict[int | None, list] = {}
+        on_hidden = []
         for vm in vms:
-            by_hv.setdefault(vm.hypervisor_id, []).append(vm)
+            if vm.hypervisor_id and vm.hypervisor.cluster.vcenter_id in hidden:
+                on_hidden.append(vm)  # your VM on another line's vCenter: keep the VM, hide the platform
+            else:
+                by_hv.setdefault(vm.hypervisor_id, []).append(vm)
         hvs = Hypervisor.objects.exclude(cluster__vcenter__in=hidden).select_related("cluster__vcenter", "device")
         device_ok = set(Device.objects.filter(self.scope.q("node")).values_list("pk", flat=True))
         if self.narrowed:
@@ -207,6 +217,10 @@ class Builder:
                 g.edge(
                     g.node(f"vc:{cl.vcenter_id}", "vcenter", cl.vcenter.name), g.node(f"cl:{cl.pk}", "cluster", cl.name)
                 )
+        if on_hidden:
+            mid = self.hidden_node(g, "vcenter")
+            for vm in on_hidden:
+                g.edge(mid, g.resource(vm))
         loose = by_hv.get(None, [])
         if loose:
             gid = g.node("group:no-esxi", "group", "沒有對應 ESXi 的 VM", sublabel=f"{len(loose)} 台")
@@ -228,6 +242,7 @@ class Builder:
         qs = self.resources(Resource.objects.all()).select_related(
             "device__rack__idc",
             "virtualmachine__hypervisor__device__rack__idc",
+            "virtualmachine__hypervisor__cluster",
             "cloudinstance__region__account",
             "clouddatabase__region__account",
         )
@@ -252,6 +267,9 @@ class Builder:
         """What a business resource runs on: VM → ESXi → 機櫃, 實體機 → 機櫃, 雲 → Region."""
         if hasattr(r, "virtualmachine") and r.virtualmachine.hypervisor_id:
             hv = r.virtualmachine.hypervisor
+            if hv.cluster.vcenter_id in self.hidden_vc:
+                g.edge(rid, self.hidden_node(g, "vcenter"))
+                return
             hid = g.node(f"hv:{hv.pk}", "hypervisor", hv.name, sublabel=hv.ip or "")
             g.edge(rid, hid)
             if hv.device_id and hv.device.rack_id:
@@ -262,17 +280,23 @@ class Builder:
             for attr in ("cloudinstance", "clouddatabase"):
                 if hasattr(r, attr):
                     region = getattr(r, attr).region
+                    if region.account_id in self.hidden_acct:
+                        g.edge(rid, self.hidden_node(g, "cloud"))
+                        return
                     label = f"{region.account.get_provider_display()} {region.code}"
                     g.edge(rid, g.node(f"region:{region.pk}", "region", label, sublabel=region.account.name))
 
     # ------------------------------------------------------------------ 雲端
     def cloud(self) -> Graph:
         g = Graph("cloud")
-        hidden = set(line_owned_hidden(self.user, "cloud_account"))
-        items = [
-            *self.resources(CloudInstance.objects.exclude(region__account__in=hidden)).select_related("vpc"),
-            *self.resources(CloudDatabase.objects.exclude(region__account__in=hidden)).select_related("vpc"),
+        hidden = self.hidden_acct
+        everything = [
+            *self.resources(CloudInstance.objects.all()).select_related("vpc", "region"),
+            *self.resources(CloudDatabase.objects.all()).select_related("vpc", "region"),
         ]
+        # Your instance in another line's account: keep it, under a placeholder for the account.
+        items = [i for i in everything if i.region.account_id not in hidden]
+        on_hidden = [i for i in everything if i.region.account_id in hidden]
         used_regions = {i.region_id for i in items}
         used_vpcs = {i.vpc_id for i in items if i.vpc_id}
         regions = CloudRegion.objects.filter(account__in=CloudAccount.objects.exclude(pk__in=hidden)).select_related(
@@ -291,6 +315,10 @@ class Builder:
         for item in sorted(items, key=lambda i: i.name):
             rid = g.resource(item)
             g.edge(f"vpc:{item.vpc_id}" if item.vpc_id else f"region:{item.region_id}", rid)
+        if on_hidden:
+            mid = self.hidden_node(g, "cloud")
+            for item in sorted(on_hidden, key=lambda i: i.name):
+                g.edge(mid, g.resource(item))
         return g
 
 
