@@ -55,3 +55,30 @@ describe('http client token refresh (review findings)', () => {
     )
   })
 })
+
+describe('token refresh across tabs (phase 6 review)', () => {
+  it('takes the cross-tab lock, so a second tab waits and sends the newer cookie', async () => {
+    const order: string[] = []
+    let held: Promise<unknown> = Promise.resolve()
+    const request = vi.fn<(name: string, fn: () => Promise<unknown>) => Promise<unknown>>(async (name, fn) => {
+      const run = held.then(async () => {
+        order.push(`start ${name}`)
+        const out = await fn()
+        order.push('end')
+        return out
+      })
+      held = run.catch(() => undefined)
+      return run
+    })
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } })
+    vi.spyOn(axios, 'post').mockImplementation(async () => {
+      await tick(5)
+      return { data: { access: 'fresh' } } as never
+    })
+    const { refreshAccessToken } = await import('@/api/http')
+    expect(await refreshAccessToken()).toBe('fresh')
+    expect(request).toHaveBeenCalledWith('xcmdb-auth-refresh', expect.any(Function))
+    expect(order).toEqual(['start xcmdb-auth-refresh', 'end'])
+    vi.unstubAllGlobals()
+  })
+})

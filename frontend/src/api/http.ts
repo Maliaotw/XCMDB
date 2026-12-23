@@ -31,10 +31,19 @@ export function setSessionExpiredHandler(fn: () => void) {
   onSessionExpired = fn
 }
 
+/**
+ * Refresh rotates the cookie and the old one is refused afterwards, so two tabs refreshing at once
+ * would log one of them out. The Web Locks API makes the tabs take turns: the second one waits,
+ * then sends the cookie the first one just received.
+ */
+function oneTabAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  return locks?.request ? locks.request('xcmdb-auth-refresh', fn) : fn()
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshing) {
-    refreshing = axios
-      .post<{ access: string }>('/api/v1/auth/refresh', null, { withCredentials: true })
+    refreshing = oneTabAtATime(() => axios.post<{ access: string }>('/api/v1/auth/refresh', null, { withCredentials: true }))
       .then((res) => {
         accessToken = res.data.access
         return accessToken
