@@ -6,6 +6,8 @@
 
 > 這是 v2 分支，從零重寫。舊版（Django 2.1 / Vue 2）留在 `main` 分支。
 
+**公開 demo**：網址上線後補在這裡。登入頁按「以示範角色試用」，6 到 8 分鐘的點擊流程見 [docs/demo.md](docs/demo.md)。免費主機閒置 15 分鐘會休眠，第一次打開要等約 1 分鐘；資料每天重置。怎麼部署見 [docs/deploy.md](docs/deploy.md)。
+
 ## 快速開始
 
 需要 Docker。
@@ -87,6 +89,25 @@ Django admin（`/admin/`）需要另外建超級使用者：`docker compose exec
 - **登入**：JWT。access token 只放記憶體（15 分鐘），refresh token 是 httpOnly、`SameSite=Strict`、限定 `/api/v1/auth/` 路徑的 cookie，每次換新並把舊的列入黑名單。simplejwt 只在 `backend/apps/accounts/auth.py` 出現。
 - **採集**：每種來源一個 Collector，只負責讀上游、回傳一份 `Snapshot`（純資料）；對帳引擎比對 CMDB，只寫差異成「變更紀錄」。同一份 Snapshot 跑兩次不會有任何變更。見 [ADR 0005](docs/adr/0005-collector-snapshot-reconcile.md)。
 - **任務中心**：狀態存在 `Job` 表，Celery 訊息只帶 job id；失敗重試 3 次並記下每次原因，設定錯誤第一次就停；worker 被殺掉，獨立的 reaper 會把任務重新排隊。見 [ADR 0006](docs/adr/0006-job-state-in-the-database.md)。
+- **公開 demo**：同一份程式碼包成一個容器（`deploy/demo/Dockerfile`）跑在免費主機：gunicorn 同時送 API 和 SPA，旁邊一個 Celery worker；vCenter、iDRAC、AWS、阿里雲改成重播本機模擬器錄下來的回應，配置主機和 agent 由 worker 模擬，每天重置。見 [ADR 0011](docs/adr/0011-public-demo-one-container.md)。
+
+```mermaid
+flowchart LR
+  subgraph local["本機 docker compose（17 個容器）"]
+    N[nginx] --> D[Django + DRF]
+    D --> P[(PostgreSQL)]
+    D --> R[(Redis)] --> W[Celery worker / beat / reaper]
+    W --> S["vcsim · Redfish · moto · 模擬阿里雲"]
+    W --> F["5 台 SSH 假主機（Ansible、真的 agent）"]
+  end
+  subgraph demo["公開 demo（Render 免費版，一個容器）"]
+    G["gunicorn：API + SPA"] --> NP[(Neon Postgres)]
+    G --> KV[(Render Key Value)] --> CW["Celery worker + beat"]
+    CW --> RS["錄好的模擬器快照"]
+    CW --> SA["模擬 agent、模擬配置主機"]
+  end
+```
+
 - **錯誤格式**：RFC 9457 problem details（`{type, title, status, detail, errors?}`），見 [docs/api-conventions.md](docs/api-conventions.md)。
 
 ### 核心模型
@@ -156,6 +177,7 @@ backend/
   config/           settings（base / dev / test / prod）、urls
   core/             分頁、RFC 9457 錯誤處理
   apps/accounts/    使用者、登入紀錄、JWT（auth.py）
+  apps/demo/        公開 demo：錄好的模擬器快照與重播、模擬 agent、每日重置（只在 DEMO_LITE 啟用）
   apps/org/         業務線樹
   apps/rbac/        權限碼、角色、角色綁定、範圍計算（services.py）、DRF mixin（drf.py）
   apps/inventory/   Resource 統一索引、資源清單 API、seed_demo
@@ -181,11 +203,13 @@ frontend/
 deploy/nginx/       同網域代理設定
 agent/              xcmdb-agent（Python 3.12+、httpx、psutil，可 pipx install）
 deploy/fakehost/    配置下發與 agent 的假主機（sshd + python3 + nginx + xcmdb-agent）
+deploy/demo/        公開 demo 的單一容器（Dockerfile、start.sh）；render.yaml 是 Render Blueprint
 scripts/verify.sh   一鍵驗證（launch / doctor / drive / cleanup）
 scripts/verify_collect.py  第二期旅程：對模擬器採集、冪等、消失、重試、殺 worker
 scripts/verify_flow.py     第三期旅程：VM 申請 → 核准 → vcsim 建機、稽核、Token、角色
 scripts/verify_config.py   第四期旅程：dry-run、冪等、審批、關一台主機再重跑、回滾，讀回主機上的檔案
 scripts/verify_agent.py    第五期旅程：真 agent 回報、擋重放與過期時間戳、失聯、7 天清理、拓樸範圍
+scripts/verify_demo.sh     第六期：公開 demo 映像在 0.1 CPU / 512 MB 上的冷啟動、展示流程、記憶體
 .claude/skills/verify-xcmdb/  給 agent 的驗證說明與功能地圖（.cursor/skills 連到同一份）
 docs/acceptance/    驗收紀錄
 compose.yaml        本機一鍵啟動
@@ -198,7 +222,7 @@ compose.yaml        本機一鍵啟動
 - [x] **第三期：稽核、審批、VM 申請、權限管理介面**：append-only 稽核（資料庫擋修改刪除）與合併時間軸、通用審批（只能決定一次、不能審自己）、VM 申請狀態機與 Celery 佈建（vcsim 真的建機）、自訂角色與授權畫面、有效權限、API Token（有範圍、會過期）、速率限制
 - [x] **第四期：配置管理（Ansible 模板下發）**：執行器介面（Ansible via ansible-runner、模擬）、模板是沙盒渲染的資料、版本與回滾、變數依業務線 → 環境 → 主機覆蓋、主機清單從 CMDB 產生、dry-run 逐台差異、prod 走審批、逐台結果與重跑失敗的主機、5 台 SSH 假主機
 - [x] **第五期：納管狀態、負載、拓樸圖**：xcmdb-agent（HMAC-SHA256 + 時間戳 + nonce 擋重放）、已納管／失聯／未納管、負載快照與 7 天歷史、主機詳情（曲線、前 20 個進程、監聽埠）、實體連線與四種拓樸視圖（業務線、網路、虛擬化、雲端，Vue Flow + elkjs），範圍外的鄰居遮成「範圍外的設備」
-- [ ] 第六期：公開上線
+- [ ] **第六期：公開上線**（進行中）：一個容器的公開版（`DEMO_LITE`：重播錄好的模擬器、模擬 agent 與配置主機、每天重置）、Render + Neon 免費方案、結構化日誌、`/api/readyz`、在 0.1 CPU / 512 MB 上驗證的展示流程（`just verify-demo`）；等部署上線
 
 ## 授權
 
