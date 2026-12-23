@@ -18,6 +18,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     headless: true,
     locale: 'zh-TW',
+    // Use an already-installed Chromium instead of Playwright's download, e.g. inside a container.
+    launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH, args: ['--no-sandbox'] } : {},
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
 })

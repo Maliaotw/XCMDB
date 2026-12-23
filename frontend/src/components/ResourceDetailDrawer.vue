@@ -6,7 +6,7 @@ import type { Resource } from '@/api/generated/model'
 import AssignDialog from '@/components/AssignDialog.vue'
 import { useBusinessTree } from '@/composables/useBusinessTree'
 import { useAuthStore } from '@/stores/auth'
-import { CHAIN_LABEL, STATUS_TAG } from '@/utils/labels'
+import { CHAIN_LABEL, DETAIL_LABEL, STATUS_TAG } from '@/utils/labels'
 
 const props = defineProps<{ id: number | null }>()
 const open = defineModel<boolean>({ required: true })
@@ -26,8 +26,8 @@ const canEdit = computed(() => {
 
 const detailRows = computed(() =>
   Object.entries((data.value?.detail ?? {}) as Record<string, unknown>)
-    .filter(([, v]) => v !== null && v !== '' && typeof v !== 'object')
-    .map(([k, v]) => ({ k, v: String(v) })),
+    .filter(([k, v]) => k in DETAIL_LABEL && v !== null && v !== '' && typeof v !== 'object')
+    .map(([k, v]) => ({ k: DETAIL_LABEL[k] ?? k, v: String(v) })),
 )
 </script>
 

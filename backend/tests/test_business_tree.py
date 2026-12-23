@@ -71,3 +71,8 @@ def test_admin_creates_service_under_line_but_not_env_under_company(world, api):
 def test_deleting_a_node_in_use_is_409(world, api):
     res = api(world.users.admin).delete(f"/api/v1/business-nodes/{world.pay_prod.pk}")
     assert res.status_code == 409
+
+
+def test_cannot_change_kind_of_a_node_with_children(world, api):
+    res = api(world.users.admin).patch(f"/api/v1/business-nodes/{world.pay.pk}", {"kind": "service"})
+    assert res.status_code == 400

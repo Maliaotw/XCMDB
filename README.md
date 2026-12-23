@@ -28,6 +28,8 @@ API 文件（Swagger）：<http://localhost:8080/api/docs>
 
 重建資料：`docker compose down -v && docker compose up --build`
 
+Django admin（`/admin/`）需要另外建超級使用者：`docker compose exec backend python manage.py createsuperuser`。示範帳號不是超級使用者，才看得出權限範圍。
+
 ## 架構
 
 ```

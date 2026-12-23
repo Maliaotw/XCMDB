@@ -27,6 +27,9 @@ class BusinessNodeSerializer(serializers.ModelSerializer):
         read_only_fields = ["path", "depth"]
 
     def validate(self, attrs):
+        changing_kind = self.instance is not None and attrs.get("kind", self.instance.kind) != self.instance.kind
+        if changing_kind and self.instance.children.exists():
+            raise serializers.ValidationError({"kind": "底下還有節點，不能改層級"})
         instance = BusinessNode(**{**self._current(), **attrs})
         instance.clean()
         return attrs

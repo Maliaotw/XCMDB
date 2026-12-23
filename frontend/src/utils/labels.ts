@@ -42,6 +42,36 @@ export function options(map: Record<string, string>) {
   return Object.entries(map).map(([value, label]) => ({ value, label }))
 }
 
+/** Labels for the type-specific fields on the resource detail page; others are hidden. */
+export const DETAIL_LABEL: Record<string, string> = {
+  sn: '序號',
+  asset_no: '資產編號',
+  manufacturer: '廠牌',
+  model: '型號',
+  mgmt_ip: '管理 IP',
+  cpu_cores: 'CPU 核心',
+  memory_gb: '記憶體 (GB)',
+  disk_gb: '磁碟 (GB)',
+  warranty_until: '保固到期',
+  u_start: '起始 U',
+  u_end: '結束 U',
+  u_height: '高度 (U)',
+  uuid: 'UUID',
+  os: '作業系統',
+  cpu: 'vCPU',
+  power_state: '電源',
+  instance_id: '實例 ID',
+  instance_type: '規格',
+  public_ip: '公網 IP',
+  state: '狀態',
+  zone: '可用區',
+  db_id: '資料庫 ID',
+  engine: '引擎',
+  engine_version: '版本',
+  db_class: '規格',
+  endpoint: '連線位址',
+}
+
 export const CHAIN_LABEL: Record<string, string> = {
   idc: '機房',
   rack: '機櫃',

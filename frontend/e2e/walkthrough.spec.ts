@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // Walks the phase-1 demo story on seeded data (see backend seed_demo).
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'xcmdb-demo'
 
 async function loginAs(page: Page, who: 'admin' | 'ops' | 'viewer') {
   await page.goto('/login')
@@ -25,11 +26,13 @@ test('ops only sees the 支付 line and can rack a server', async ({ page }) => 
 
   // The seed keeps the top 2U of every rack free.
   await page.getByTestId('slot-41').click()
-  await page.getByTestId('device-name').locator('input').fill('pay-e2e-01')
-  await page.getByTestId('device-sn').locator('input').fill(`E2E-${Date.now()}`)
-  await page.getByTestId('device-node').click()
-  await page.getByRole('treeitem', { name: 'prod' }).first().click()
-  await page.getByTestId('device-submit').click()
+  const dialog = page.getByRole('dialog', { name: /上架設備/ })
+  await dialog.getByRole('textbox', { name: '名稱' }).fill('pay-e2e-01')
+  await dialog.getByRole('textbox', { name: '序號' }).fill(`E2E-${Date.now()}`)
+  await dialog.getByTestId('device-node').click()
+  // Only nodes inside 支付 are enabled; pick the first prod.
+  await page.locator('.el-tree-select__popper .el-tree-node:not(.is-disabled)').getByText('prod', { exact: true }).first().click()
+  await dialog.getByTestId('device-submit').click()
   await expect(page.getByText('已上架到')).toBeVisible()
   await expect(rack.getByText('pay-e2e-01')).toBeVisible()
 
@@ -37,6 +40,12 @@ test('ops only sees the 支付 line and can rack a server', async ({ page }) => 
   await rack.getByTestId('unit-41').getByRole('button', { name: '下架' }).click()
   await page.locator('.el-message-box').getByRole('button').last().click()
   await expect(rack.getByText('pay-e2e-01')).toHaveCount(0)
+
+  // ops has no resource.delete; remove the test device as admin so demo data stays clean.
+  const admin = await page.request.post('/api/v1/auth/login', { data: { username: 'admin', password: DEMO_PASSWORD } })
+  const headers = { Authorization: `Bearer ${(await admin.json()).access}` }
+  const found = await (await page.request.get('/api/v1/devices?search=pay-e2e-01', { headers })).json()
+  for (const d of found.results) expect((await page.request.delete(`/api/v1/devices/${d.id}`, { headers })).status()).toBe(204)
 })
 
 test('admin sees every line and the 未歸屬 bucket', async ({ page }) => {

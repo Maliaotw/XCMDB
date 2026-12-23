@@ -155,23 +155,23 @@ function canEdit(row: Resource) {
         @sort-change="onSort"
         @row-click="openDetail"
       >
-        <el-table-column prop="name" label="名稱" sortable="custom" min-width="200" />
+        <el-table-column prop="name" label="名稱" sortable="custom" min-width="180" show-overflow-tooltip />
         <el-table-column prop="kind" label="類型" sortable="custom" width="100">
           <template #default="{ row }">{{ row.kind_label }}</template>
         </el-table-column>
         <el-table-column prop="source" label="來源" sortable="custom" width="90">
           <template #default="{ row }">{{ row.source_label }}</template>
         </el-table-column>
-        <el-table-column prop="ip" label="IP" sortable="custom" width="130">
+        <el-table-column prop="ip" label="IP" sortable="custom" width="120">
           <template #default="{ row }"><span class="mono">{{ row.ip ?? '—' }}</span></template>
         </el-table-column>
-        <el-table-column label="業務線" min-width="200">
+        <el-table-column label="業務線" min-width="170" show-overflow-tooltip>
           <template #default="{ row }">
             <span v-if="row.node_label">{{ row.node_label }}</span>
             <el-tag v-else size="small" type="warning">未歸屬</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="負責人" width="100">
+        <el-table-column label="負責人" width="86">
           <template #default="{ row }">{{ row.owner_detail?.name ?? '—' }}</template>
         </el-table-column>
         <el-table-column prop="status" label="狀態" sortable="custom" width="90">
@@ -179,7 +179,7 @@ function canEdit(row: Resource) {
             <el-tag size="small" :type="STATUS_TAG[row.status]">{{ row.status_label }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="" width="70" fixed="right">
+        <el-table-column label="" width="64">
           <template #default="{ row }">
             <el-button v-if="canEdit(row)" link type="primary" size="small" @click.stop="assign(row)">指派</el-button>
           </template>
