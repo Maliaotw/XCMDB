@@ -1,0 +1,4 @@
+# 只給 CI 用：requirements.txt 裡的 pyvsphere 沒鎖 pyvmomi 版本，
+# 最新的 pyvmomi 要 Python 3.10 以上，在 Python 3.8 會 import 失敗。
+# 鎖在 7.0.3（支援 Python 3.8 的最後一版之一），不改 requirements.txt。
+pyvmomi==7.0.3
