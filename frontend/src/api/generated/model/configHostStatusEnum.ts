@@ -13,6 +13,7 @@
  * * `changed` - 有變更
  * * `failed` - 失敗
  * * `unreachable` - 連不上
+ * * `skipped` - 沒有執行
  */
 export type ConfigHostStatusEnum = typeof ConfigHostStatusEnum[keyof typeof ConfigHostStatusEnum];
 
@@ -24,4 +25,5 @@ export const ConfigHostStatusEnum = {
   changed: 'changed',
   failed: 'failed',
   unreachable: 'unreachable',
+  skipped: 'skipped',
 } as const;

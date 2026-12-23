@@ -66,7 +66,7 @@ def cfg(world):
     )
     pay_only = ConfigTemplate.objects.create(name="pay-only", code="pay-only", node=world.pay)
     pv1 = TemplateVersion.objects.create(
-        template=pay_only, number=1, content="x={{ x }}\n", dest="/etc/x", defaults={"x": 1}
+        template=pay_only, number=1, content="x={{ x }}\n", dest="/etc/xcmdb/x", defaults={"x": 1}
     )
     return type("Cfg", (), {"nginx": nginx, "v1": v1, "v2": v2, "pay_only": pay_only, "pv1": pv1})
 
@@ -258,7 +258,7 @@ def test_line_template_is_invisible_to_other_lines_and_stays_inside_its_line(wor
 
 def test_only_root_edits_platform_templates_lines_edit_their_own(world, api, cfg):
     ops = world.users.ops_pay
-    body = {"content": "a={{ a }}\n", "dest": "/etc/a", "defaults": {"a": 1}, "note": "改"}
+    body = {"content": "a={{ a }}\n", "dest": "/etc/xcmdb/a", "defaults": {"a": 1}, "note": "改"}
     assert api(ops).post(f"/api/v1/config-templates/{cfg.nginx.pk}/versions", body, format="json").status_code == 403
     assert api(ops).patch(f"/api/v1/config-templates/{cfg.nginx.pk}", {"name": "x"}, format="json").status_code == 403
     res = api(ops).post(f"/api/v1/config-templates/{cfg.pay_only.pk}/versions", body, format="json")
@@ -322,7 +322,7 @@ def test_variables_outside_scope_are_refused(world, api, cfg):
 )
 def test_template_cannot_reach_the_worker(world, api, cfg, sent, sim, content):
     t = ConfigTemplate.objects.create(name="evil", code="evil")
-    v = TemplateVersion.objects.create(template=t, number=1, content=content, dest="/etc/evil")
+    v = TemplateVersion.objects.create(template=t, number=1, content=content, dest="/etc/xcmdb/evil")
     run = created(push(api, world.users.ops_pay, v, world.pay_stg))
     work(sent)
     body = detail(api, world.users.ops_pay, run["id"])
@@ -334,10 +334,10 @@ def test_bad_template_is_refused_at_save_time(world, api, cfg):
     t = ConfigTemplate.objects.create(name="t", code="t", node=world.pay)
     url = f"/api/v1/config-templates/{t.pk}/versions"
     ops = world.users.ops_pay
-    assert api(ops).post(url, {"content": "{% for %}", "dest": "/etc/a"}, format="json").status_code == 400
+    assert api(ops).post(url, {"content": "{% for %}", "dest": "/etc/xcmdb/a"}, format="json").status_code == 400
     assert api(ops).post(url, {"content": "a", "dest": "/etc/../shadow"}, format="json").status_code == 400
     assert api(ops).post(url, {"content": "a", "dest": "relative/path"}, format="json").status_code == 400
-    assert api(ops).post(url, {"content": "a", "dest": "/etc/a", "mode": "777"}, format="json").status_code == 400
+    assert api(ops).post(url, {"content": "a", "dest": "/etc/xcmdb/a", "mode": "777"}, format="json").status_code == 400
 
 
 @pytest.mark.parametrize(

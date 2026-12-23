@@ -39,7 +39,7 @@ address_validator = RegexValidator(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.:-]*
 
 class ConfigTemplate(models.Model):
     name = models.CharField("名稱", max_length=64)
-    code = models.CharField("代碼", max_length=64, unique=True, validators=[code_validator])
+    code = models.CharField("代碼", max_length=64, validators=[code_validator])
     kind = models.CharField("類型", max_length=16, choices=TemplateKind.choices, default=TemplateKind.FILE)
     description = models.TextField("說明", blank=True)
     node = models.ForeignKey(
@@ -58,6 +58,16 @@ class ConfigTemplate(models.Model):
         verbose_name = "配置模板"
         verbose_name_plural = "配置模板"
         ordering = ["name", "id"]
+        # Unique per owner, not globally: a global check would tell one line that another line's
+        # (invisible) template uses a code.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["node", "code"], condition=Q(node__isnull=False), name="uniq_template_code_per_node"
+            ),
+            models.UniqueConstraint(
+                fields=["code"], condition=Q(node__isnull=True), name="uniq_platform_template_code"
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -264,6 +274,7 @@ class HostStatus(models.TextChoices):
     CHANGED = "changed", "有變更"
     FAILED = "failed", "失敗"
     UNREACHABLE = "unreachable", "連不上"
+    SKIPPED = "skipped", "沒有執行"
 
 
 HOST_FAILED = (HostStatus.FAILED, HostStatus.UNREACHABLE)

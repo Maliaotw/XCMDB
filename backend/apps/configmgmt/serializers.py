@@ -15,7 +15,7 @@ from .models import (
     TemplateVars,
     TemplateVersion,
 )
-from .rendering import RenderError, check_syntax, validate_defaults
+from .rendering import RenderError, check_syntax, dest_allowed, validate_defaults
 
 
 def _name(u):
@@ -35,6 +35,8 @@ class VersionBriefSerializer(serializers.ModelSerializer):
 
 class TemplateVersionSerializer(serializers.ModelSerializer):
     created_by_name = serializers.SerializerMethodField()
+    # A config file's leading/trailing whitespace is content (a cron line needs its final newline).
+    content = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
     validate_label = serializers.CharField(source="get_validate_display", read_only=True)
 
     class Meta:
@@ -68,6 +70,12 @@ class TemplateVersionSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError({"dest": ["設定檔要有目的路徑"]})
                 if ".." in attrs["dest"].split("/"):
                     raise serializers.ValidationError({"dest": ["路徑不能有 .."]})
+                if not dest_allowed(attrs["dest"]):
+                    from django.conf import settings
+
+                    raise serializers.ValidationError(
+                        {"dest": [f"只能寫到這些目錄底下：{'、'.join(settings.CONFIG_DEST_PREFIXES)}"]}
+                    )
                 if not attrs.get("content", "").strip():
                     raise serializers.ValidationError({"content": ["設定檔內容不能是空的"]})
                 check_syntax(attrs["content"])
@@ -105,6 +113,7 @@ class ConfigTemplateSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+        validators = []  # (node, code) uniqueness: the database decides, the view answers 409
 
     def get_fields(self):
         fields = super().get_fields()
@@ -141,16 +150,21 @@ class ConfigTemplateSerializer(serializers.ModelSerializer):
 
 class TemplateVarsSerializer(serializers.ModelSerializer):
     scope_label = serializers.SerializerMethodField()
+    scope_node = serializers.SerializerMethodField(help_text="這筆覆蓋算在哪個業務線節點（主機覆蓋＝主機所在節點）")
     node = serializers.PrimaryKeyRelatedField(queryset=BusinessNode.objects.all(), required=False, allow_null=True)
     resource = serializers.PrimaryKeyRelatedField(queryset=Resource.objects.all(), required=False, allow_null=True)
 
     class Meta:
         model = TemplateVars
-        fields = ["id", "template", "node", "resource", "scope_label", "values", "updated_at"]
-        read_only_fields = ["id", "scope_label", "updated_at"]
+        fields = ["id", "template", "node", "resource", "scope_label", "scope_node", "values", "updated_at"]
+        read_only_fields = ["id", "scope_label", "scope_node", "updated_at"]
         # The partial unique constraints would make node *and* resource required; the database
         # enforces them and the view turns a duplicate into 409.
         validators = []
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_scope_node(self, obj):
+        return obj.node_id if obj.node_id else obj.resource.node_id
 
     @extend_schema_field(serializers.CharField())
     def get_scope_label(self, obj):

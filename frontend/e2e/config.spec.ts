@@ -35,7 +35,7 @@ test('ops dry-runs, promotes to a real push that waits for approval, admin appro
   const dialog = page.getByTestId('config-push-dialog')
   await expect(dialog.getByTestId('push-version')).toContainText('v2')
   await dialog.getByTestId('push-node').click()
-  await page.locator('.el-select-dropdown:visible .el-tree-node__label', { hasText: /^支付 API$/ }).click()
+  await page.getByRole('option', { name: '支付 API', exact: true }).click()
   await expect(dialog.getByTestId('push-preview')).toContainText('5 台')
   await evidence(page, 'config-push-dialog')
   await dialog.getByTestId('push-submit').click()

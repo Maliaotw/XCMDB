@@ -14,6 +14,11 @@ export interface TemplateVars {
   /** @nullable */
   resource?: number | null;
   readonly scope_label: string;
+  /**
+     * 這筆覆蓋算在哪個業務線節點（主機覆蓋＝主機所在節點）
+     * @nullable
+     */
+  readonly scope_node: number | null;
   values?: unknown;
   readonly updated_at: string;
 }

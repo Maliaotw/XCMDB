@@ -5371,6 +5371,7 @@ components:
       - changed
       - failed
       - unreachable
+      - skipped
       type: string
       description: |-
         * `pending` - 等待中
@@ -5379,6 +5380,7 @@ components:
         * `changed` - 有變更
         * `failed` - 失敗
         * `unreachable` - 連不上
+        * `skipped` - 沒有執行
     ConfigRun:
       type: object
       properties:
@@ -8387,6 +8389,11 @@ components:
         scope_label:
           type: string
           readOnly: true
+        scope_node:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: 這筆覆蓋算在哪個業務線節點（主機覆蓋＝主機所在節點）
         values:
           title: 變數
         updated_at:
@@ -8397,6 +8404,7 @@ components:
       required:
       - id
       - scope_label
+      - scope_node
       - template
       - updated_at
     TemplateVarsRequest:
@@ -8430,8 +8438,6 @@ components:
           title: 版本
         content:
           type: string
-          title: 內容（Jinja2）
-          description: 設定檔類型才用
         dest:
           title: 目的路徑
           oneOf:
@@ -8479,8 +8485,6 @@ components:
       properties:
         content:
           type: string
-          title: 內容（Jinja2）
-          description: 設定檔類型才用
         dest:
           title: 目的路徑
           oneOf:

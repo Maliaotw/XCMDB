@@ -225,3 +225,10 @@ CONFIG_FORKS = env.int("CONFIG_FORKS", default=10)
 CONFIG_RUN_TIMEOUT = env.int("CONFIG_RUN_TIMEOUT", default=600)
 #: a real push to hosts under an 環境 with one of these codes waits for 審批
 CONFIG_APPROVAL_ENV_CODES = env.list("CONFIG_APPROVAL_ENV_CODES", default=["prod"])
+#: a template may only write under these directories (no /etc/shadow, no cron, no authorized_keys)
+CONFIG_DEST_PREFIXES = env.list(
+    "CONFIG_DEST_PREFIXES", default=["/etc/nginx/", "/etc/ssh/sshd_config.d/", "/etc/xcmdb/", "/opt/xcmdb/"]
+)
+#: rendering one host runs in a child process with these limits (a template can't hang the worker)
+CONFIG_RENDER_TIMEOUT = env.float("CONFIG_RENDER_TIMEOUT", default=5.0)
+CONFIG_RENDER_MEMORY_MB = env.int("CONFIG_RENDER_MEMORY_MB", default=256)

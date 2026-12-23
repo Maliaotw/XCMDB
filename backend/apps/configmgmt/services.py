@@ -25,6 +25,7 @@ from .models import (
     RunStatus,
     TemplateVersion,
 )
+from .rendering import dest_allowed
 
 R = RunStatus
 MAX_HOSTS = 200
@@ -52,6 +53,20 @@ def template_visible(user, template: ConfigTemplate) -> bool:
     return rbac.has_on_node(user, "config.view", template.node)
 
 
+def check_target(version: TemplateVersion, node, user) -> None:
+    """Who may push this version where: `config.push` on the node, a visible template, a line
+    template only inside its own line, a file only into an allowed directory."""
+    if not rbac.has_on_node(user, "config.push", node):
+        raise exceptions.PermissionDenied("你不能對這個業務線下發配置")
+    template = version.template
+    if not template_visible(user, template):
+        raise exceptions.ValidationError({"version": ["找不到這個模板版本"]})
+    if template.node_id is not None and not node.path.startswith(template.node.path):
+        raise exceptions.ValidationError({"node": [f"這個模板屬於「{template.node.full_name()}」，只能下發到它底下"]})
+    if template.kind == "file" and not dest_allowed(version.dest):
+        raise exceptions.ValidationError({"version": [f"目的路徑 {version.dest} 不在允許下發的目錄裡"]})
+
+
 def _who(user) -> str:
     return user.display_name or user.username
 
@@ -67,13 +82,7 @@ def create_run(
     tags: dict | None = None,
     parent: ConfigRun | None = None,
 ) -> ConfigRun:
-    if not rbac.has_on_node(user, "config.push", node):
-        raise exceptions.PermissionDenied("你不能對這個業務線下發配置")
-    template = version.template
-    if not template_visible(user, template):
-        raise exceptions.ValidationError({"version": ["找不到這個模板版本"]})
-    if template.node_id is not None and not node.path.startswith(template.node.path):
-        raise exceptions.ValidationError({"node": [f"這個模板屬於「{template.node.full_name()}」，只能下發到它底下"]})
+    check_target(version, node, user)
     hosts = hosts_under(node, resource_ids=resource_ids, tags=tags)
     if not hosts:
         raise exceptions.ValidationError({"node": ["這個範圍沒有可下發的主機（要先登記 SSH 連線方式）"]})
@@ -156,6 +165,19 @@ def on_approval_decided(approval, approved: bool, request) -> None:
         run, R.REJECTED, frm=(R.AWAITING_APPROVAL,), message=f"{who} 駁回：{approval.comment or '（沒有說明）'}"
     ):
         raise Conflict("這個下發任務不是待核准")
+    else:
+        _skip_hosts(run, "審批被駁回，沒有執行")
+
+
+def _skip_hosts(run: ConfigRun, message: str) -> None:
+    """A run that will never execute: its hosts say so instead of 等待中 forever."""
+    from .models import HostStatus
+
+    run.hosts.filter(status=HostStatus.PENDING).update(status=HostStatus.SKIPPED, message=message)
+    stats = {s.value: 0 for s in HostStatus}
+    for status in run.hosts.values_list("status", flat=True):
+        stats[status] += 1
+    ConfigRun.objects.filter(pk=run.pk).update(stats=stats)
 
 
 def rerun(
@@ -188,11 +210,15 @@ def cancel(run: ConfigRun, user, request=None) -> ConfigRun:
     if run.requested_by_id != user.pk and not rbac.has_on_node(user, "config.push", run.node):
         raise exceptions.PermissionDenied("你不能取消這個下發任務")
     with transaction.atomic():
+        if run.approval_id:
+            # Same lock order as approvals.decide (approval row, then the run): a cancel racing an
+            # approve waits instead of deadlocking.
+            type(run.approval).objects.select_for_update().filter(pk=run.approval_id).first()
         if not move(run, R.CANCELLED, frm=(R.AWAITING_APPROVAL, R.QUEUED), message=f"{_who(user)} 取消"):
             raise Conflict("只有待核准或排隊中的任務能取消")
         if run.approval_id:
             approvals.withdraw(run.approval)
-        run.hosts.filter(status="pending").update(message="任務已取消")
+        _skip_hosts(run, "任務已取消，沒有執行")
         audit.record(
             request,
             audit.AuditAction.CANCEL,

@@ -8,7 +8,6 @@
 import type { TemplateValidatorEnum } from './templateValidatorEnum';
 
 export interface TemplateVersionRequest {
-  /** 設定檔類型才用 */
   content?: string;
   dest?: string;
   /**

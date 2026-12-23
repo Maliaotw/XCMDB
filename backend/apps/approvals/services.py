@@ -28,12 +28,24 @@ def open_request(*, kind: str, title: str, node, requester) -> ApprovalRequest:
     return ApprovalRequest.objects.create(kind=kind, title=title[:200], node=node, requester=requester)
 
 
+#: kind → the code an approver also needs on the node, so they can open what they approve
+#: (a config push's hosts and diffs are behind config.view)
+ALSO_REQUIRES = {"config.push": "config.view"}
+
+
+def _may_decide(user, approval: ApprovalRequest) -> bool:
+    extra = ALSO_REQUIRES.get(approval.kind)
+    return rbac.has_on_node(user, "approval.decide", approval.node) and (
+        extra is None or rbac.has_on_node(user, extra, approval.node)
+    )
+
+
 def can_decide(user, approval: ApprovalRequest) -> bool:
-    return rbac.has_on_node(user, "approval.decide", approval.node) and approval.requester_id != user.pk
+    return _may_decide(user, approval) and approval.requester_id != user.pk
 
 
 def decide(approval: ApprovalRequest, user, *, approve: bool, comment: str = "", request=None) -> ApprovalRequest:
-    if not rbac.has_on_node(user, "approval.decide", approval.node):
+    if not _may_decide(user, approval):
         raise exceptions.PermissionDenied("你不能審批這個業務線的申請")
     if approval.requester_id == user.pk:
         raise exceptions.PermissionDenied("不能審批自己送出的申請")

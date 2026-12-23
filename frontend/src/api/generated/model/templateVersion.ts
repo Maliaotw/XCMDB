@@ -11,7 +11,6 @@ export interface TemplateVersion {
   readonly id: number;
   readonly template: number;
   readonly number: number;
-  /** 設定檔類型才用 */
   content?: string;
   dest?: string;
   /**

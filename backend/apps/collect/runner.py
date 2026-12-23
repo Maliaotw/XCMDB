@@ -103,9 +103,13 @@ class _Heartbeat(threading.Thread):
     def run(self):
         try:
             while not self.stopped.wait(self.interval):
-                Job.objects.filter(pk=self.job_id, status=JobStatus.RUNNING, attempts=self.attempt).update(
-                    heartbeat_at=timezone.now()
-                )
+                try:
+                    Job.objects.filter(pk=self.job_id, status=JobStatus.RUNNING, attempts=self.attempt).update(
+                        heartbeat_at=timezone.now()
+                    )
+                except Exception:  # one DB hiccup must not end the heartbeat (the reaper would re-queue a live job)
+                    log.warning("heartbeat for job %s failed once; retrying", self.job_id, exc_info=True)
+                    connection.close()
         finally:
             connection.close()
 

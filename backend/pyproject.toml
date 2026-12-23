@@ -39,7 +39,11 @@ dev = [
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
 addopts = "-q --reuse-db"
-filterwarnings = ["ignore:datetime.datetime.utcnow:DeprecationWarning:alibabacloud_tea_openapi"]
+filterwarnings = [
+    "ignore:datetime.datetime.utcnow:DeprecationWarning:alibabacloud_tea_openapi",
+    # configmgmt.rendering forks to render a template under a time/memory limit; the child only renders
+    "ignore:.*multi-threaded, use of fork.*:DeprecationWarning",
+]
 
 [tool.ruff]
 line-length = 120

@@ -71,6 +71,21 @@ class ConfigTemplateViewSet(
     def get_queryset(self):
         return visible_templates(self.request.user).select_related("node").prefetch_related("versions")
 
+    def _unique(self, save):
+        try:
+            with transaction.atomic():
+                save()
+        except IntegrityError as exc:
+            if "template_code" in str(exc):
+                raise Conflict("這個範圍已經有同代碼的模板") from exc
+            raise
+
+    def perform_create(self, serializer):
+        self._unique(lambda: super(ConfigTemplateViewSet, self).perform_create(serializer))
+
+    def perform_update(self, serializer):
+        self._unique(lambda: super(ConfigTemplateViewSet, self).perform_update(serializer))
+
     def required_permission(self):
         if self.action == "versions" and self.request.method == "POST":
             return "config.edit"
@@ -212,15 +227,30 @@ class HostAccessViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
             field.queryset = Resource.objects.filter(rbac.scope_for(self.request.user, "resource.view").q("node"))
         return serializer
 
+    def _check_address(self, serializer):
+        """A custom address is a way to reach *any* machine with the push key: only 公司-level
+        `config.edit` may set one. Everyone else connects to the host's own IP from the CMDB."""
+        address = serializer.validated_data.get("address")
+        if address is None:
+            return
+        resource = serializer.validated_data.get("resource") or serializer.instance.resource
+        if address and address != (resource.ip or "") and not rbac.has_on_node(self.request.user, "config.edit", None):
+            raise exceptions.PermissionDenied("只有公司層級的配置管理者能設定自訂連線位址；留空會用主機在 CMDB 裡的 IP")
+
     def perform_create(self, serializer):
         node = serializer.validated_data["resource"].node
         if not rbac.has_on_node(self.request.user, "config.edit", node):
             raise exceptions.PermissionDenied("你不能登記這台主機")
+        self._check_address(serializer)
         try:
             with transaction.atomic():
                 self.audited_save(serializer)
         except IntegrityError as exc:
             raise Conflict("這台主機已經登記過了") from exc
+
+    def perform_update(self, serializer):
+        self._check_address(serializer)
+        super().perform_update(serializer)
 
     def audit_type(self, obj):
         return "hostaccess"
@@ -293,6 +323,7 @@ class ConfigRunViewSet(ScopedViewSetMixin, mixins.ListModelMixin, mixins.Retriev
     def preview(self, request):
         """先看會下發到哪幾台、要不要審批（不建立任何東西）."""
         data = self._create_body(request)
+        services.check_target(data["version"], data["node"], request.user)
         hosts = hosts_under(data["node"], resource_ids=data.get("resources"), tags=data.get("tags") or None)
         prod = any(needs_approval(host_context(a)[1]) for a in hosts)
         return Response(

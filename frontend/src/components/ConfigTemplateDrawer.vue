@@ -110,7 +110,7 @@ async function removeOverride(row: TemplateVars) {
   }
 }
 function canEditAt(row: TemplateVars) {
-  return row.node ? auth.canOnNode('config.edit', row.node, tree.ancestors) : auth.can('config.edit')
+  return row.scope_node != null && auth.canOnNode('config.edit', row.scope_node, tree.ancestors)
 }
 const json = (v: unknown) => JSON.stringify(v ?? {}, null, 2)
 </script>

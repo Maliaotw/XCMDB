@@ -91,7 +91,11 @@ class _Heartbeat(threading.Thread):
     def run(self):
         try:
             while not self.stopped.wait(self.interval):
-                _mine(self.req).update(heartbeat_at=timezone.now())
+                try:
+                    _mine(self.req).update(heartbeat_at=timezone.now())
+                except Exception:  # one DB hiccup must not end the heartbeat (the reaper would re-queue a live build)
+                    log.warning("heartbeat for VM request %s failed once; retrying", self.req.pk, exc_info=True)
+                    connection.close()
         finally:
             connection.close()
 

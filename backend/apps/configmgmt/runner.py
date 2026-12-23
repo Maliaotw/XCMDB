@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 
 from .executors import ExecutorError, Hooks, HostResult, HostTarget, Plan, get_executor
-from .inventory import host_context
+from .inventory import host_context, needs_approval
 from .models import (
     VALIDATE_COMMANDS,
     ConfigRun,
@@ -33,7 +33,7 @@ from .models import (
     RunStatus,
     TemplateKind,
 )
-from .rendering import RenderError, describe_users, render_file, users_spec
+from .rendering import RenderError, describe_users, dest_allowed, render_isolated, users_spec
 from .services import line
 
 log = logging.getLogger(__name__)
@@ -62,7 +62,7 @@ def _claim(pk: int) -> ConfigRun | None:
     with transaction.atomic():
         run = (
             ConfigRun.objects.select_for_update(of=("self",))
-            .select_related("version__template", "node", "requested_by")
+            .select_related("version__template", "node", "requested_by", "approval")
             .filter(pk=pk)
             .first()
         )
@@ -86,7 +86,13 @@ class _Heartbeat(threading.Thread):
     def run(self):
         try:
             while not self.stopped.wait(self.interval):
-                _mine(self.run_row).update(heartbeat_at=timezone.now())
+                try:
+                    _mine(self.run_row).update(heartbeat_at=timezone.now())
+                except (
+                    Exception
+                ):  # one DB hiccup must not stop the heartbeat for good (the reaper would fail a live push)
+                    log.warning("heartbeat for config run %s failed once; retrying", self.run_row.pk, exc_info=True)
+                    connection.close()
         finally:
             connection.close()
 
@@ -112,6 +118,7 @@ def run(pk: int) -> None:
 
 
 def _targets(run: ConfigRun) -> tuple[Plan, dict[str, ConfigRunHost]]:
+    """Render each pending host, after checking that it is still the host the run (and its 審批) was for."""
     version = run.version
     kind = version.template.kind
     plan = Plan(
@@ -123,30 +130,57 @@ def _targets(run: ConfigRun) -> tuple[Plan, dict[str, ConfigRunHost]]:
         validate=VALIDATE_COMMANDS.get(version.validate),
     )
     by_key: dict[str, ConfigRunHost] = {}
+    if kind == TemplateKind.FILE and not dest_allowed(version.dest):
+        _fail_rest(run, f"目的路徑 {version.dest} 不在允許下發的目錄裡")
+        return plan, by_key
     accesses = {
         a.resource_id: a
         for a in HostAccess.objects.select_related("resource__node").filter(
             resource_id__in=run.hosts.values_list("resource_id", flat=True)
         )
     }
+    # Hosts elsewhere that answer on the same address: pushing there would reach someone else's machine.
+    targets_elsewhere = {
+        (a.target_address, a.port)
+        for a in HostAccess.objects.select_related("resource")
+        .filter(enabled=True)
+        .exclude(resource__node__path__startswith=run.node.path)
+    }
+    approved = run.approval_id is not None and run.approval.status == "approved"
     for rh in run.hosts.filter(status=H.PENDING).order_by("name", "id"):
         access = accesses.get(rh.resource_id)
+
+        def fail(reason: str, rh=rh) -> None:
+            _host(run, rh, HostResult("", "failed", message=reason))
+
         if access is None or not access.enabled or not access.target_address or access.resource.gone_at:
-            _host(run, rh, HostResult("", "failed", message="這台已經不能下發（主機消失或停用了 SSH 下發）"))
+            fail("這台已經不能下發（主機消失或停用了 SSH 下發）")
             continue
-        ctx, _nodes = host_context(access)
+        res = access.resource
+        if res.node is None or not res.node.path.startswith(run.node.path):
+            fail("這台主機已經不在下發的業務線底下（建立任務後被移走了），沒有下發")
+            continue
+        ctx, nodes = host_context(access)
+        if run.mode == RunMode.APPLY and needs_approval(nodes) and not approved:
+            fail("這台主機現在在正式環境，但這個任務沒有經過審批，沒有下發")
+            continue
+        if f"{access.user}@{ctx.address}:{access.port}" != rh.address:
+            fail(f"連線方式在建立任務後改過（建立時 {rh.address}），沒有下發；請重新建立任務")
+            continue
+        if (ctx.address, access.port) in targets_elsewhere:
+            fail("連線位址和其他業務線的主機相同，沒有下發")
+            continue
         try:
             if kind == TemplateKind.FILE:
-                content = render_file(
+                content = render_isolated(
                     version.content, rh.variables, ctx, template_name=version.template.name, version=version.number
                 )
                 target = HostTarget(f"h{rh.pk}", rh.name, ctx.address, access.port, access.user, content=content)
             else:
-                target = HostTarget(
-                    f"h{rh.pk}", rh.name, ctx.address, access.port, access.user, users=users_spec(rh.variables)
-                )
+                spec = users_spec(rh.variables, protected=(access.user,))
+                target = HostTarget(f"h{rh.pk}", rh.name, ctx.address, access.port, access.user, users=spec)
         except RenderError as exc:
-            _host(run, rh, HostResult("", "failed", message=str(exc)))
+            fail(str(exc))
             continue
         plan.hosts.append(target)
         by_key[target.key] = rh
