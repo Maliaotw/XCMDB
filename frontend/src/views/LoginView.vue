@@ -15,6 +15,8 @@ const loading = ref(false)
 
 // Local demo only: the seeded accounts share DEMO_PASSWORD (see backend/.env.example).
 const demoPassword = import.meta.env.VITE_DEMO_PASSWORD as string | undefined
+// The public demo (deploy/demo): say what is simulated and that the data resets.
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === 'true'
 const demoAccounts = [
   { username: 'admin', label: '管理員', hint: '全公司，含未歸屬' },
   { username: 'ops', label: '維運（支付）', hint: '只看得到支付業務線' },
@@ -44,6 +46,10 @@ async function submit(username = form.username, password = form.password) {
     <el-card class="card" shadow="never">
       <h1>XCMDB</h1>
       <p class="muted">青石網路（虛構）· 機房資產、虛擬機與雲資源</p>
+      <el-alert v-if="publicDemo" type="info" :closable="false" class="notice" data-testid="public-demo-notice">
+        公開 demo：vCenter、iDRAC、AWS、阿里雲和主機都是模擬器，CMDB 本身的功能是真的。資料每天自動重置。
+        <a href="https://github.com/Maliaotw/XCMDB/tree/v2" target="_blank" rel="noopener">原始碼</a>
+      </el-alert>
       <el-form label-position="top" @submit.prevent="submit()">
         <el-form-item label="帳號">
           <el-input v-model="form.username" autocomplete="username" data-testid="username" />
@@ -75,6 +81,9 @@ async function submit(username = form.username, password = form.password) {
 </template>
 
 <style scoped>
+.notice {
+  margin-bottom: 16px;
+}
 .login {
   min-height: 100%;
   display: grid;

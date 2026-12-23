@@ -15,7 +15,8 @@
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
     "api:gen": "orval --config orval.config.ts",
-    "ci:lint": "oxlint . && eslint ."
+    "ci:lint": "oxlint . && eslint .",
+    "test:e2e:demo": "playwright test --config playwright.demo.config.ts"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

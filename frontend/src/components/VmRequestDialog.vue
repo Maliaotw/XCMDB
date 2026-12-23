@@ -35,12 +35,19 @@ const blank = (): VMRequestRequest => ({
 const form = reactive<VMRequestRequest>(blank())
 const saving = ref(false)
 
+// The first environment the user may request in (the 支付 ops lands on 支付 API / prod).
+const firstEnvId = computed(
+  () => [...tree.flat.value.values()].find((n) => n.kind === 'env' && auth.canOnNode('vm.request', n.id, tree.ancestors))?.id ?? 0,
+)
+// On a slow host the tree or the permissions can arrive after the dialog opened: fill the node then.
+watch(firstEnvId, (id) => {
+  if (open.value && !form.node && !props.draft) form.node = id
+})
+
 watch(open, (isOpen) => {
   if (!isOpen) return
   Object.assign(form, blank())
-  // Start on the first environment the user may request in (the 支付 ops lands on 支付 API / prod).
-  const firstEnv = [...tree.flat.value.values()].find((n) => n.kind === 'env' && auth.canOnNode('vm.request', n.id, tree.ancestors))
-  form.node = firstEnv?.id ?? 0
+  form.node = firstEnvId.value
   if (props.draft) {
     const d = props.draft
     Object.assign(form, {
@@ -70,6 +77,10 @@ const treeData = computed(() => {
 })
 
 async function save(submit: boolean) {
+  if (!form.node || !form.cluster) {
+    ElMessage.warning(!form.node ? '請選擇要申請的環境' : '請選擇叢集')
+    return
+  }
   saving.value = true
   try {
     const body = { ...form }

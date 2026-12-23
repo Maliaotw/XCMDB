@@ -23,7 +23,7 @@ export default defineConfigWithVueTs(
 
   {
     ...pluginPlaywright.configs['flat/recommended'],
-    files: ['e2e/**/*.{test,spec}.{js,ts,jsx,tsx}'],
+    files: ['e2e/**/*.{test,spec}.{js,ts,jsx,tsx}', 'e2e-demo/**/*.{test,spec}.{js,ts,jsx,tsx}'],
   },
 
   {
