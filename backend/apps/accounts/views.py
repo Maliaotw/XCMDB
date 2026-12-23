@@ -92,7 +92,8 @@ class RefreshView(APIView):
             pair = auth.rotate(token)
         except exceptions.AuthenticationFailed as exc:
             response = _unauthorized(str(exc.detail), "token_not_valid")
-            auth.clear_refresh_cookie(response)
+            if not isinstance(exc, auth.RefreshReused):  # the browser may hold a newer cookie: keep it
+                auth.clear_refresh_cookie(response)
             return response
         response = Response({"access": pair.access})
         auth.set_refresh_cookie(response, pair.refresh)

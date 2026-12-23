@@ -272,6 +272,10 @@ DEMO_AGENT_INTERVAL = env.int("DEMO_AGENT_INTERVAL", default=300)
 DEMO_AGENT_SERVER = env("DEMO_AGENT_SERVER", default="http://127.0.0.1:8000")
 #: the built SPA; when set, Django serves it (one origin, so the refresh cookie needs no CORS)
 DEMO_SPA_DIR = env("DEMO_SPA_DIR", default="")
+#: a row still waiting for its Celery message after this long gets it again (the free Redis forgets)
+DEMO_ORPHAN_SECONDS = env.int("DEMO_ORPHAN_SECONDS", default=120)
+#: reset early when the database grows past this (Neon's free plan stops at 1 GB)
+DEMO_MAX_DB_MB = env.int("DEMO_MAX_DB_MB", default=400)
 if DEMO_LITE:
     from celery.schedules import crontab
 
@@ -287,11 +291,20 @@ if DEMO_LITE:
             "schedule": env.float("COLLECT_REAP_INTERVAL", default=30.0),
         },
         "demo-nightly-reset": {"task": "apps.demo.tasks.demo_reset", "schedule": crontab(hour=4, minute=0)},
+        "demo-heal": {"task": "apps.demo.tasks.demo_heal", "schedule": 900.0},
     }
+    #: requests stay small (no 2 MB template descriptions piling up in the audit log)
+    DATA_UPLOAD_MAX_MEMORY_SIZE = env.int("DEMO_MAX_BODY_BYTES", default=128 * 1024)
+    #: every visitor shares the 3 demo accounts: count per account *and* per address
+    REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = [
+        "rest_framework.throttling.AnonRateThrottle",
+        "core.throttling.UserIpRateThrottle",
+    ]
 if DEMO_SPA_DIR:
     WHITENOISE_ROOT = DEMO_SPA_DIR
     #: Vite puts a content hash in every file under /assets/: cache those for a year
-    WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/"
+    #: …and keep WhiteNoise's own rule for Django's hashed /static/ files (setting this replaces it)
+    WHITENOISE_IMMUTABLE_FILE_TEST = r"^/(assets/|static/.+\.[0-9a-f]{12}\.)"
 #: one JSON object per log line (LOG_FORMAT=json) for hosts that index logs
 if env("LOG_FORMAT", default="text") == "json":
     LOGGING["formatters"] = {"json": {"()": "core.logging.JsonFormatter"}}

@@ -14,6 +14,7 @@ from datetime import timedelta
 import requests
 from django.conf import settings
 from django.core.management import call_command
+from django.db import connection
 from django.utils import timezone
 
 from apps.agents import signing
@@ -21,7 +22,7 @@ from apps.agents.models import Agent
 from apps.agents.seed import _spec
 from apps.agents.sim import SimHost
 from apps.collect import runner
-from apps.collect.models import CollectSource, Job, JobTrigger
+from apps.collect.models import CollectSource, Job, JobStatus, JobTrigger
 from apps.inventory.models import ManagedState
 
 from .models import DemoState
@@ -36,32 +37,56 @@ def needs_reset(state: DemoState, now=None) -> bool:
 
 
 def reset() -> dict:
-    """Fresh 青石網路: seed, one baseline collection per source, the simulator's agent list."""
+    """Fresh 青石網路: seed, the simulator's agent list, one baseline collection per source, nginx v1.
+
+    The agent list is saved right after the seed: a later step failing (a visitor's 立即採集 racing
+    the baseline, say) must not leave the simulator reporting for agents the seed just deleted."""
     out = io.StringIO()
+    from apps.accounts.models import LoginLog
+    from apps.audit.models import AuditLog
+
+    with connection.cursor() as cur:
+        # Audit rows are append-only (UPDATE / DELETE refused by a trigger); TRUNCATE is how the demo
+        # starts a clean day, so what visitors wrote yesterday can't pile up on a 1 GB free database.
+        cur.execute(f"TRUNCATE {AuditLog._meta.db_table}, {LoginLog._meta.db_table}")
     call_command("seed_demo", reset=True, stdout=out)
-    DemoState.objects.filter(pk=1).update(sim_hosts={})  # the config hosts start empty, like new machines
-    baseline = collect_baseline()
-    baseline["config"] = push_baseline_config()
     sim = [
         {"key_id": a.key_id, "resource": a.resource.name, "mem_gb": mem, "cpus": cpu}
         for a in Agent.objects.select_related("resource").exclude(resource__managed_state=ManagedState.LOST)
         for mem, cpu in [_spec(a.resource)]
     ]
-    state = DemoState.get()
-    state.last_reset_at, state.sim_agents = timezone.now(), sim
-    state.save()
+    DemoState.objects.update_or_create(
+        pk=1, defaults={"last_reset_at": timezone.now(), "sim_agents": sim, "sim_hosts": {}}
+    )
+    baseline = collect_baseline()
+    baseline["config"] = _step("config baseline", push_baseline_config)
     log.info("demo reset: %s; baseline %s; %d simulated agents", out.getvalue().strip(), baseline, len(sim))
     return {"baseline": baseline, "sim_agents": len(sim)}
 
 
+def _step(name: str, fn) -> str:
+    try:
+        return fn()
+    except Exception:  # one failed step must not cost the visitor the rest of the demo
+        log.exception("demo reset: %s failed", name)
+        return "failed"
+
+
 def collect_baseline() -> dict:
-    """Run every source once, in this process, so the visitor's 立即採集 has a diff to show."""
+    """Run every source once, in this process, so the visitor's 立即採集 has a diff to show.
+    If a visitor already started one (the one-active-job rule), theirs is the baseline."""
     stats = {}
     for source in CollectSource.objects.filter(enabled=True).order_by("kind"):
-        job = Job.objects.create(source=source, trigger=JobTrigger.SCHEDULE, log=runner._line("建立任務（demo 重置）"))
-        runner.run_job(job.pk)
-        job.refresh_from_db()
-        stats[source.kind] = job.status
+
+        def run(source=source):
+            job, created = runner.start_job(source, trigger=JobTrigger.SCHEDULE)
+            if not created:
+                return f"visitor's job #{job.pk}"
+            runner.run_job(job.pk)  # here and now; the queued message finds it done and does nothing
+            job.refresh_from_db()
+            return job.status
+
+        stats[source.kind] = _step(f"baseline {source.kind}", run)
     return stats
 
 
@@ -117,14 +142,74 @@ def tick(now=None, session: requests.Session | None = None) -> dict:
     return {"ok": ok, "failed": failed}
 
 
+def requeue_orphans(older_than: int | None = None) -> dict:
+    """Rows waiting for a Celery message that will never come (the free Key Value keeps nothing
+    across a restart): send it again. A duplicate is harmless, every runner claims under a lock."""
+    from apps.configmgmt import runner as config_runner
+    from apps.configmgmt.models import ConfigRun, RunStatus
+    from apps.provision import runner as provision_runner
+    from apps.provision.models import RequestStatus, VMRequest
+
+    cutoff = timezone.now() - timedelta(seconds=older_than if older_than is not None else settings.DEMO_ORPHAN_SECONDS)
+    jobs = list(Job.objects.filter(status=JobStatus.PENDING, created_at__lt=cutoff))
+    for job in jobs:
+        runner.enqueue(job)
+    runs = list(ConfigRun.objects.filter(status=RunStatus.QUEUED, running=False, created_at__lt=cutoff))
+    for run in runs:
+        config_runner.enqueue(run)
+    reqs = list(VMRequest.objects.filter(status=RequestStatus.PROVISIONING, running=False, created_at__lt=cutoff))
+    for req in reqs:
+        provision_runner.enqueue(req)
+    return {"jobs": len(jobs), "config_runs": len(runs), "vm_requests": len(reqs)}
+
+
+def heal_reason() -> str:
+    """Why the demo can't be used as is anymore (empty = fine). Anyone can change its data; a few
+    changes would leave every later visitor with an empty or stuck demo until the nightly reset."""
+    from apps.accounts.models import User
+    from apps.inventory.management.commands.seed_demo import DEMO_USERS
+
+    for username, _name, role, _path, _desc in DEMO_USERS:
+        user = User.objects.filter(username=username, is_active=True).first()
+        if user is None or not user.role_bindings.filter(role__code=role).exists():
+            return f"示範帳號 {username} 沒有 {role} 權限了"
+    state = DemoState.get()
+    keys = [a["key_id"] for a in state.sim_agents]
+    alive = Agent.objects.filter(key_id__in=keys, revoked_at__isnull=True).count()
+    if keys and alive < len(keys) // 2:
+        return f"模擬 agent 只剩 {alive} 台"
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_database_size(current_database())")
+        size_mb = cur.fetchone()[0] // 2**20
+    if size_mb > settings.DEMO_MAX_DB_MB:
+        return f"資料庫 {size_mb} MB，超過 {settings.DEMO_MAX_DB_MB} MB"
+    return ""
+
+
+def heal() -> dict:
+    reason = heal_reason()
+    if reason:
+        log.warning("demo heal: %s → reset", reason)
+        reset()
+    return {"reset": bool(reason), "reason": reason}
+
+
 def boot() -> dict:
-    """On every worker start: recover what a dead container left behind, reset when stale, report once."""
+    """On every worker start: recover what a dead container left behind, reset when stale or broken,
+    report once."""
     from apps.configmgmt.runner import reap_stale as reap_config_runs
     from apps.provision.runner import reap_stale as reap_provisioning
 
     reaped = {"jobs": runner.reap_stale(), "vm_requests": reap_provisioning(), "config_runs": reap_config_runs()}
     state = DemoState.get()
-    did_reset = needs_reset(state)
+    did_reset, reason = needs_reset(state), ""
     if did_reset:
         reset()
-    return {"reaped": reaped, "reset": did_reset, "agents": tick()}
+    else:
+        reason = heal_reason()
+        if reason:
+            log.warning("demo boot: %s → reset", reason)
+            reset()
+            did_reset = True
+    requeued = requeue_orphans(older_than=0)  # nothing from before this start has a message anymore
+    return {"reaped": reaped, "requeued": requeued, "reset": did_reset, "reason": reason, "agents": tick()}

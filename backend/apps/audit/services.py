@@ -110,10 +110,30 @@ def record(
         node_path=node.path if node is not None else "",
         node_name=node.full_name() if node is not None else "",
         prev_node_path=getattr(prev_node, "path", "") or "",
-        changes=changes or [],
+        changes=_clip(changes or []),
         ip=_client_ip(request),
         via=via,
     )
+
+
+#: an audit row is forever (append-only), so a huge field value is kept as its first part
+CHANGE_VALUE_MAX = 2000
+
+
+def _clip(changes: list) -> list:
+    out = []
+    for c in changes:
+        if isinstance(c, dict):
+            c = {
+                k: (
+                    v[:CHANGE_VALUE_MAX] + f"…（共 {len(v)} 字）"
+                    if isinstance(v, str) and len(v) > CHANGE_VALUE_MAX
+                    else v
+                )
+                for k, v in c.items()
+            }
+        out.append(c)
+    return out
 
 
 def target_type_of(obj) -> str:

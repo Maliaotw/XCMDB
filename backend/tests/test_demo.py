@@ -191,3 +191,115 @@ def test_demo_logins_use_the_cheap_hasher(db):
         encoded = make_password("xcmdb-demo")
         assert encoded.startswith("pbkdf2_sha256_demo$20000$")
         assert check_password("xcmdb-demo", encoded)
+
+
+# --- review findings (phase 6) ---------------------------------------------------------------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_reset_finishes_when_a_visitor_collects_during_the_baseline(demo, monkeypatch):
+    """Review: a visitor's 立即採集 between the seed and that source's baseline hit the one-active-job
+    rule, the reset raised before saving the agent list, and the simulator reported for deleted agents."""
+    real_run = runner.run_job
+    raced = {}
+
+    def run_job(job_id):
+        if not raced:
+            raced["job"] = runner.start_job(CollectSource.objects.get(kind="vcenter"))[0]  # the visitor's click
+        real_run(job_id)
+
+    monkeypatch.setattr(runner, "run_job", run_job)
+    with lite():
+        result = services.reset()
+    assert result["baseline"]["vcenter"] == f"visitor's job #{raced['job'].pk}"
+    assert result["baseline"]["config"] == "succeeded"
+    keys = {a["key_id"] for a in DemoState.get().sim_agents}
+    assert len(keys) == 38 and Agent.objects.filter(key_id__in=keys).count() == 38
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rows_whose_message_was_lost_are_sent_again(demo, monkeypatch):
+    """Review: the free Redis forgets queued messages on a restart; pending rows stayed stuck and the
+    one-active-job rule then blocked every later 立即採集 of that source."""
+    from apps.configmgmt import runner as config_runner
+    from apps.configmgmt.models import RunStatus
+    from apps.provision import runner as provision_runner
+    from apps.provision.models import RequestStatus, VMRequest
+
+    sent = []
+    monkeypatch.setattr(runner, "enqueue", lambda job, countdown=0: sent.append(("job", job.pk)))
+    monkeypatch.setattr(config_runner, "enqueue", lambda run, countdown=0: sent.append(("run", run.pk)))
+    monkeypatch.setattr(provision_runner, "enqueue", lambda req, countdown=0: sent.append(("vm", req.pk)))
+    old = timezone.now() - timedelta(hours=6)
+    job = Job.objects.create(source=CollectSource.objects.get(kind="aws"), status=JobStatus.PENDING)
+    Job.objects.filter(pk=job.pk).update(created_at=old)
+    run = ConfigRun.objects.get()
+    ConfigRun.objects.filter(pk=run.pk).update(status=RunStatus.QUEUED, running=False, created_at=old)
+    req = VMRequest.objects.order_by("pk").first()
+    VMRequest.objects.filter(pk=req.pk).update(status=RequestStatus.PROVISIONING, running=False, created_at=old)
+    with lite():
+        assert services.requeue_orphans() == {"jobs": 1, "config_runs": 1, "vm_requests": 1}
+    assert sorted(sent) == sorted([("job", job.pk), ("run", run.pk), ("vm", req.pk)])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_heal_resets_when_a_visitor_removed_the_demo_accounts_rights(demo):
+    """Review: admin could delete every demo role binding; every later visitor got an empty app, and a
+    restart didn't help until the data was 20 hours old."""
+    from apps.rbac.models import RoleBinding
+
+    RoleBinding.objects.filter(user__username__in=["admin", "ops", "viewer"]).delete()
+    with lite():
+        assert services.heal_reason().startswith("示範帳號")
+        assert services.heal()["reset"] is True
+        assert services.heal_reason() == ""
+    assert RoleBinding.objects.filter(user__username="admin", role__code="admin").exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_heal_resets_when_most_simulated_agents_were_revoked(demo):
+    keys = [a["key_id"] for a in demo.sim_agents]
+    Agent.objects.filter(key_id__in=keys[:30]).update(revoked_at=timezone.now())
+    with lite():
+        assert "模擬 agent" in services.heal_reason()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_reset_clears_the_append_only_audit_log(demo):
+    """Review: audit rows can't be deleted, so what visitors wrote piled up on the free database for good."""
+    from apps.audit import services as audit
+    from apps.audit.models import AuditLog
+
+    for i in range(5):
+        audit.record(None, audit.AuditAction.CREATE, target_type="x", target_id=i, system=True)
+    with lite():
+        services.reset()
+    assert not AuditLog.objects.filter(target_type="x").exists()
+
+
+@pytest.mark.django_db
+def test_a_huge_field_value_is_clipped_in_the_audit_log():
+    from apps.audit import services as audit
+
+    row = audit.record(
+        None,
+        audit.AuditAction.CREATE,
+        target_type="configtemplate",
+        changes=[{"field": "description", "old": None, "new": "x" * 2_400_000}],
+        system=True,
+    )
+    assert len(row.changes[0]["new"]) < 2100 and row.changes[0]["new"].endswith("（共 2400000 字）")
+
+
+@pytest.mark.django_db
+def test_the_demo_counts_the_user_rate_per_account_and_address(rf):
+    """Review: everyone shares 3 accounts, so a per-account counter let one script lock everyone out."""
+    from core.throttling import UserIpRateThrottle
+
+    user = SimpleNamespace(pk=7, is_authenticated=True)
+    keys = set()
+    for ip in ("203.0.113.1", "203.0.113.2"):
+        req = rf.get("/api/v1/resources", REMOTE_ADDR=ip)
+        req.user = user
+        keys.add(UserIpRateThrottle().get_cache_key(req, None))
+    assert len(keys) == 2

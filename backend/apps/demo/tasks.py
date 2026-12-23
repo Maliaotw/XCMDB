@@ -27,4 +27,10 @@ def demo_reap() -> dict:
     from apps.configmgmt.runner import reap_stale as reap_config_runs
     from apps.provision.runner import reap_stale as reap_provisioning
 
-    return {"jobs": reap_stale(), "vm_requests": reap_provisioning(), "config_runs": reap_config_runs()}
+    reaped = {"jobs": reap_stale(), "vm_requests": reap_provisioning(), "config_runs": reap_config_runs()}
+    return {"reaped": reaped, "requeued": services.requeue_orphans()}
+
+
+@shared_task(ignore_result=True)
+def demo_heal() -> dict:
+    return services.heal()

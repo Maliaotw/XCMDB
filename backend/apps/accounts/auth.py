@@ -11,13 +11,18 @@ from django.conf import settings
 from django.db import transaction
 from rest_framework import exceptions
 from rest_framework_simplejwt import authentication
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import TokenBackendError, TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 
 class JWTAuthentication(authentication.JWTAuthentication):
     """`Authorization: Bearer <access>`; returns 401 with a problem body on bad tokens."""
+
+
+class RefreshReused(exceptions.AuthenticationFailed):
+    """A refresh token that was already rotated. Often it's the same browser racing itself (two tabs,
+    a reload mid-refresh) and holds the newer cookie already, so the response must not delete it."""
 
 
 @dataclass(frozen=True)
@@ -37,14 +42,18 @@ def rotate(refresh_token: str) -> TokenPair:
         old = RefreshToken(refresh_token)
         user_id = old[settings.SIMPLE_JWT.get("USER_ID_CLAIM", "user_id")]
     except TokenError as exc:
+        if _was_rotated(refresh_token):
+            raise RefreshReused("登入已過期，請重新登入") from exc
         raise exceptions.AuthenticationFailed("登入已過期，請重新登入") from exc
 
     # Check-and-blacklist under a row lock, so two concurrent refreshes with the same token
     # can't both succeed (a stolen token raced against the real one).
     with transaction.atomic():
         outstanding = OutstandingToken.objects.select_for_update(of=("self",)).filter(jti=old["jti"]).first()
-        if outstanding is None or BlacklistedToken.objects.filter(token=outstanding).exists():
+        if outstanding is None:
             raise exceptions.AuthenticationFailed("登入已過期，請重新登入")
+        if BlacklistedToken.objects.filter(token=outstanding).exists():
+            raise RefreshReused("登入已過期，請重新登入")
         BlacklistedToken.objects.create(token=outstanding)
 
     from django.contrib.auth import get_user_model
@@ -53,6 +62,17 @@ def rotate(refresh_token: str) -> TokenPair:
     if user is None:
         raise exceptions.AuthenticationFailed("帳號已停用")
     return issue_tokens(user)
+
+
+def _was_rotated(refresh_token: str) -> bool:
+    """A well-signed, unexpired token that is only refused because it is on the blacklist."""
+    from rest_framework_simplejwt.state import token_backend
+
+    try:
+        payload = token_backend.decode(refresh_token, verify=True)  # signature and expiry, no blacklist
+    except (TokenBackendError, TokenError):
+        return False
+    return BlacklistedToken.objects.filter(token__jti=payload.get("jti", "")).exists()
 
 
 def revoke(refresh_token: str | None) -> None:
