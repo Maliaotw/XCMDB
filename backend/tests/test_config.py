@@ -473,5 +473,6 @@ def test_ensure_ssh_key_makes_a_private_key_once(tmp_path):
     assert first.startswith(b"-----BEGIN OPENSSH PRIVATE KEY-----")
     assert oct(path.stat().st_mode & 0o777) == "0o600"
     assert (tmp_path / "ssh" / "id_ed25519.pub").read_text().startswith("ssh-ed25519 ")
-    call_command("ensure_ssh_key", str(path))
+    call_command("ensure_ssh_key", str(path), "--export-public", str(tmp_path / "pub" / "authorized_keys"))
     assert path.read_bytes() == first, "never replace an existing key (the hosts already trust it)"
+    assert (tmp_path / "pub" / "authorized_keys").read_bytes() == (tmp_path / "ssh" / "id_ed25519.pub").read_bytes()

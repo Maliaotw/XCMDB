@@ -23,7 +23,7 @@ scripts/verify.sh launch          # docker compose -p xcmdb-verify, fresh volume
 scripts/verify.sh doctor
 ```
 
-Read-only. Fails unless: `/api/healthz` is ok, the SPA serves `<title>XCMDB</title>`, `/api/schema` reports version `2.0.0-phase3`, and the backend log shows the seed made 593 resources. Run it first whenever anything looks off; a stack that fails doctor is not worth driving.
+Read-only. Fails unless: `/api/healthz` is ok, the SPA serves `<title>XCMDB</title>`, `/api/schema` reports version `2.0.0-phase4`, and the backend log shows the seed made 598 resources. Run it first whenever anything looks off; a stack that fails doctor is not worth driving.
 
 ## Drive
 

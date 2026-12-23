@@ -36,12 +36,14 @@ doctor() {
   echo "→ doctor"
   has "$(curl -fsS "$BASE/api/healthz")" '"ok"' || { echo "FAIL healthz"; return 1; }
   has "$(curl -fsS "$BASE/")" '<title>XCMDB</title>' || { echo "FAIL SPA not served"; return 1; }
-  has "$(curl -fsS "$BASE/api/schema")" '2.0.0-phase3' || { echo "FAIL wrong API version"; return 1; }
-  has "$(compose logs backend)" '資源合計 593' || { echo "FAIL seed did not run on a fresh database"; return 1; }
+  has "$(curl -fsS "$BASE/api/schema")" '2.0.0-phase4' || { echo "FAIL wrong API version"; return 1; }
+  has "$(compose logs backend)" '資源合計 598' || { echo "FAIL seed did not run on a fresh database"; return 1; }
   has "$(compose logs backend)" '採集來源 4' || { echo "FAIL collect sources were not seeded"; return 1; }
   has "$(compose logs sim-setup)" 'vcsim：VM' || { echo "FAIL simulators were not seeded"; return 1; }
   has "$(compose ps --status running --services)" 'worker' || { echo "FAIL celery worker not running"; return 1; }
-  echo "  ok: API healthy, SPA served, schema 2.0.0-phase3, seed 593 resources + 4 sources, simulators seeded, worker up"
+  has "$(compose logs backend)" '可下發主機 5' || { echo "FAIL config hosts were not seeded"; return 1; }
+  has "$(compose ps --status running --services)" 'fakehost-5' || { echo "FAIL fake hosts not running"; return 1; }
+  echo "  ok: API healthy, SPA served, schema 2.0.0-phase4, seed 598 resources + 4 sources, simulators seeded, worker up, 5 fake hosts"
 }
 
 drive() {
@@ -54,6 +56,9 @@ drive() {
   echo "→ approval / VM 申請 / audit / token / RBAC journeys (evidence: $EVIDENCE/flow.jsonl)"
   python3 "$ROOT/scripts/verify_flow.py" --base "$BASE" --evidence "$EVIDENCE" \
     --compose "docker compose -f $ROOT/compose.yaml -p $PROJECT" | tee "$EVIDENCE/flow.log"
+  echo "→ 配置下發 journeys: real Ansible over SSH to the fake hosts (evidence: $EVIDENCE/config.jsonl)"
+  python3 "$ROOT/scripts/verify_config.py" --base "$BASE" --evidence "$EVIDENCE" \
+    --compose "docker compose -f $ROOT/compose.yaml -p $PROJECT" | tee "$EVIDENCE/config.log"
   echo "→ browser journeys (Playwright, screenshots in $EVIDENCE)"
   if [[ "${PW_DOCKER:-}" == 1 ]]; then
     docker run --rm --network host -u 0 -v "$ROOT/frontend:/app" -v "$EVIDENCE:/evidence" -w /app \
@@ -74,11 +79,15 @@ drive() {
     "select status, provisioner, count(*) from provision_vmrequest group by 1, 2 order by 1, 2" > "$EVIDENCE/db-vm-requests.txt"
   compose exec -T db psql -U xcmdb -At -c \
     "select action, count(*) from audit_auditlog group by action order by action" > "$EVIDENCE/db-audit.txt"
+  compose exec -T db psql -U xcmdb -At -c \
+    "select r.mode, r.status, h.status, count(*) from configmgmt_configrun r join configmgmt_configrunhost h on h.run_id = r.id group by 1, 2, 3 order by 1, 2, 3" \
+    > "$EVIDENCE/db-config-runs.txt"
   echo "  db readback: $(tr '\n' ' ' < "$EVIDENCE/db-readback.txt")"
   echo "  jobs: $(tr '\n' ' ' < "$EVIDENCE/db-jobs.txt")"
   echo "  changes: $(tr '\n' ' ' < "$EVIDENCE/db-changes.txt")"
   echo "  vm requests: $(tr '\n' ' ' < "$EVIDENCE/db-vm-requests.txt")"
   echo "  audit: $(tr '\n' ' ' < "$EVIDENCE/db-audit.txt")"
+  echo "  config runs (mode|run|host|n): $(tr '\n' ' ' < "$EVIDENCE/db-config-runs.txt")"
 }
 
 cleanup() {

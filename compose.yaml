@@ -78,11 +78,15 @@ services:
       <<: *backend-env
       MIGRATE: "false"
     command: ["celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    volumes:
+      - sshkey:/var/lib/xcmdb/ssh:ro   # 配置下發的私鑰：只有 worker 掛
     depends_on:
       backend:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ssh-key:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong"]
       interval: 5s
@@ -159,6 +163,33 @@ services:
       vcsim:
         condition: service_started
 
+  # --- 配置下發：一把 SSH 金鑰（私鑰只給 worker、公鑰只給主機）和 5 台假主機 -------------------
+  ssh-key:
+    image: xcmdb-backend:dev
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      MIGRATE: "false"
+    command: ["python", "manage.py", "ensure_ssh_key", "/var/lib/xcmdb/ssh/id_ed25519",
+              "--export-public", "/var/lib/xcmdb/ssh-public/authorized_keys"]
+    volumes:
+      - sshkey:/var/lib/xcmdb/ssh
+      - sshpub:/var/lib/xcmdb/ssh-public
+    restart: "no"
+
+  fakehost-1: &fakehost
+    build: ./deploy/fakehost
+    image: xcmdb-fakehost:dev
+    volumes:
+      - sshpub:/keys:ro
+    depends_on:
+      ssh-key:
+        condition: service_completed_successfully
+  fakehost-2: { <<: *fakehost, build: !reset null, pull_policy: never }
+  fakehost-3: { <<: *fakehost, build: !reset null, pull_policy: never }
+  fakehost-4: { <<: *fakehost, build: !reset null, pull_policy: never }
+  fakehost-5: { <<: *fakehost, build: !reset null, pull_policy: never }
+
   web:
     build:
       context: .
@@ -177,6 +208,12 @@ services:
         condition: service_healthy
       sim-setup:
         condition: service_completed_successfully
+      fakehost-1:
+        condition: service_healthy
+      fakehost-5:
+        condition: service_healthy
 
 volumes:
   pgdata:
+  sshkey:
+  sshpub:

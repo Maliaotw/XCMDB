@@ -7,8 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH=/opt/venv/bin:$PATH
 
-RUN pip install --no-cache-dir uv==0.11.32 \
- && useradd --system --uid 1000 --home /app app
+# openssh-client: Ansible (配置下發) talks to the hosts with the system ssh binary
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client \
+ && rm -rf /var/lib/apt/lists/* \
+ && pip install --no-cache-dir uv==0.11.32 \
+ && useradd --system --uid 1000 --home /app app \
+ && install -d -o app -g app -m 700 /var/lib/xcmdb/ssh \
+ && install -d -o app -g app -m 755 /var/lib/xcmdb/ssh-public
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./

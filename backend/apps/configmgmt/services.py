@@ -103,7 +103,7 @@ def create_run(
             parent=parent,
             needs_approval=False,
             status=R.QUEUED,
-            log=line(f"{_who(user)} 建立{label}：{version}，{len(rows)} 台主機"),
+            log=line(f"{_who(user)} 建立「{label}」：{version}，{len(rows)} 台主機"),
         )
         for r in rows:
             r.run = run

@@ -106,8 +106,8 @@ def main() -> int:
     # scope-dashboard
     _, _, a = admin.call("GET", "/api/v1/dashboard/summary")
     _, _, o = ops.call("GET", "/api/v1/dashboard/summary")
-    expect(a["total"] == 593 and a["unassigned"] == 54, "admin dashboard: 593 resources, 54 unassigned", a["total"], a["unassigned"])
-    expect(o["total"] == 147 and o["unassigned"] is None and [x["name"] for x in o["by_line"]] == ["支付"],
+    expect(a["total"] == 598 and a["unassigned"] == 54, "admin dashboard: 598 resources, 54 unassigned", a["total"], a["unassigned"])
+    expect(o["total"] == 152 and o["unassigned"] is None and [x["name"] for x in o["by_line"]] == ["支付"],
            "ops dashboard: only 支付, no unassigned", o["total"], o["unassigned"], o["by_line"])
 
     # scope-tree
