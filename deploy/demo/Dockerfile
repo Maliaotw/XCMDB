@@ -39,8 +39,10 @@ COPY --chown=app:app backend/ ./
 COPY --from=spa --chown=app:app /app/dist /app/spa
 COPY --chown=app:app deploy/demo/start.sh /app/start.sh
 # collectstatic needs settings to import, not a database or real secrets
+# collectstatic compresses Django's static files; the SPA gets the same .gz / .br next to each file
 RUN DJANGO_SECRET_KEY=collectstatic-only DATABASE_URL=sqlite:////tmp/build.db DEMO_SPA_DIR= \
     python manage.py collectstatic --noinput \
+ && python -m whitenoise.compress /app/spa \
  && chown -R app:app /app/staticfiles && chown app:app /app && chmod 755 /app/start.sh
 USER app
 EXPOSE 10000

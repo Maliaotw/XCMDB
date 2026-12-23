@@ -32,6 +32,8 @@ services:
         value: xcmdb-demo
       - key: NUM_PROXIES             # Render's proxy sets X-Forwarded-For (login throttle per visitor)
         value: "1"
+      - key: THROTTLE_LOGIN          # per visitor address; one click-through logs in about 7 times
+        value: 30/min
       - key: LOG_FORMAT
         value: json
       - key: DEMO_AGENT_INTERVAL     # 5 minutes: keeps the free database asleep between visits

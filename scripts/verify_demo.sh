@@ -57,6 +57,7 @@ launch() {
     -e DATABASE_URL="postgres://xcmdb:xcmdb@127.0.0.1:$PG_PORT/xcmdb" -e CELERY_BROKER_URL="redis://127.0.0.1:$((PG_PORT + 1))/0" \
     -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1 -e DJANGO_CSRF_TRUSTED_ORIGINS="http://localhost:$PORT" \
     -e REFRESH_COOKIE_SECURE=false -e SESSION_COOKIE_SECURE=false -e CSRF_COOKIE_SECURE=false -e LOG_FORMAT=json \
+    -e THROTTLE_LOGIN=30/min \
     "$IMAGE" >/dev/null
   local up reset
   up=$(wait_for "http://localhost:$PORT/api/healthz" ok 300)
