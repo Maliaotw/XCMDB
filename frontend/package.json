@@ -20,8 +20,10 @@
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@tanstack/vue-query": "^5.108.9",
+    "@vue-flow/core": "^1.48.2",
     "axios": "^1.23.0",
     "element-plus": "^2.14.10",
+    "elkjs": "^0.12.2",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"

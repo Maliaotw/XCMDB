@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { useChangesList } from '@/api/generated/endpoints/changes/changes'
 import { useResourcesRetrieve } from '@/api/generated/endpoints/resources/resources'
@@ -8,7 +9,7 @@ import AssignDialog from '@/components/AssignDialog.vue'
 import ChangeList from '@/components/ChangeList.vue'
 import { useBusinessTree } from '@/composables/useBusinessTree'
 import { useAuthStore } from '@/stores/auth'
-import { CHAIN_LABEL, DETAIL_LABEL, STATUS_TAG, fmtTime } from '@/utils/labels'
+import { CHAIN_LABEL, DETAIL_LABEL, HOST_KINDS, MANAGED_LABEL, MANAGED_TAG, STATUS_TAG, fmtTime } from '@/utils/labels'
 
 const props = defineProps<{ id: number | null }>()
 const open = defineModel<boolean>({ required: true })
@@ -17,6 +18,7 @@ const emit = defineEmits<{ (e: 'navigate', id: number): void }>()
 const id = computed(() => props.id ?? 0)
 const { data, isLoading } = useResourcesRetrieve(id, { query: { enabled: computed(() => !!props.id) } })
 const auth = useAuthStore()
+const router = useRouter()
 const tree = useBusinessTree()
 const assigning = ref(false)
 const changeParams = computed(() => ({ resource: id.value, page_size: 20 }))
@@ -62,7 +64,10 @@ const detailRows = computed(() =>
             <el-tag v-else size="small" type="warning">未歸屬</el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="負責人">{{ data.owner_detail?.name ?? '—' }}</el-descriptions-item>
-          <el-descriptions-item label="納管狀態">{{ data.managed_state_label }}</el-descriptions-item>
+          <el-descriptions-item label="納管狀態">
+            <el-tag size="small" :type="MANAGED_TAG[data.managed_state ?? 'unmanaged']">{{ MANAGED_LABEL[data.managed_state ?? 'unmanaged'] }}</el-tag>
+            <el-link v-if="HOST_KINDS.has(data.kind ?? '')" type="primary" class="host-link" data-testid="open-host" @click="router.push({ name: 'host', params: { id: data.id } })">負載與進程 →</el-link>
+          </el-descriptions-item>
           <el-descriptions-item label="採集來源">{{ data.collected_by_name ?? '手動建立' }}</el-descriptions-item>
           <el-descriptions-item label="最後採集到">
             {{ fmtTime(data.last_seen_at) }}
@@ -89,6 +94,9 @@ const detailRows = computed(() =>
 </template>
 
 <style scoped>
+.host-link {
+  margin-left: 8px;
+}
 .chain {
   display: flex;
   flex-wrap: wrap;

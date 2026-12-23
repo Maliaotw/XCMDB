@@ -10,7 +10,7 @@ import AssignDialog from '@/components/AssignDialog.vue'
 import ResourceDetailDrawer from '@/components/ResourceDetailDrawer.vue'
 import { useBusinessTree } from '@/composables/useBusinessTree'
 import { useAuthStore } from '@/stores/auth'
-import { KIND_LABEL, NODE_KIND_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_TAG, options } from '@/utils/labels'
+import { KIND_LABEL, MANAGED_LABEL, MANAGED_TAG, NODE_KIND_LABEL, SOURCE_LABEL, STATUS_LABEL, STATUS_TAG, options } from '@/utils/labels'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,7 +19,13 @@ const tree = useBusinessTree()
 
 const UNASSIGNED = -1
 const selected = ref<number | null>(route.query.unassigned ? UNASSIGNED : route.query.node ? Number(route.query.node) : null)
-const filters = reactive({ q: '', kind: [] as string[], source: [] as string[], status: [] as string[] })
+const filters = reactive({
+  q: '',
+  kind: [] as string[],
+  source: [] as string[],
+  status: [] as string[],
+  managed: (route.query.managed_state as string) || '',
+})
 const page = ref(1)
 const pageSize = ref(20)
 const ordering = ref('name')
@@ -32,6 +38,7 @@ const params = computed<ResourcesListParams>(() => {
   if (filters.kind.length) p.kind = filters.kind as ResourcesListParams['kind']
   if (filters.source.length) p.source = filters.source as ResourcesListParams['source']
   if (filters.status.length) p.status = filters.status as ResourcesListParams['status']
+  if (filters.managed) p.managed_state = [filters.managed] as ResourcesListParams['managed_state']
   return p
 })
 
@@ -142,6 +149,9 @@ function canEdit(row: Resource) {
         <el-select v-model="filters.status" multiple collapse-tags placeholder="狀態" clearable style="width: 140px">
           <el-option v-for="o in options(STATUS_LABEL)" :key="o.value" v-bind="o" />
         </el-select>
+        <el-select v-model="filters.managed" placeholder="納管狀態" clearable style="width: 120px" data-testid="managed-filter">
+          <el-option v-for="o in options(MANAGED_LABEL)" :key="o.value" v-bind="o" />
+        </el-select>
       </div>
 
       <el-table
@@ -182,6 +192,11 @@ function canEdit(row: Resource) {
         <el-table-column prop="status" label="狀態" sortable="custom" width="90">
           <template #default="{ row }">
             <el-tag size="small" :type="STATUS_TAG[row.status]">{{ row.status_label }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="managed_state" label="納管" width="80">
+          <template #default="{ row }">
+            <el-tag size="small" effect="plain" :type="MANAGED_TAG[row.managed_state]" :data-testid="`managed-${row.managed_state}`">{{ MANAGED_LABEL[row.managed_state] }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="" width="64">

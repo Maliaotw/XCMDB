@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useDashboardSummary } from '@/api/generated/endpoints/dashboard/dashboard'
+import { MANAGED_COLOR } from '@/utils/labels'
 
 const router = useRouter()
 const { data, isLoading } = useDashboardSummary()
@@ -42,6 +43,25 @@ function openLine(node: number) {
         </el-col>
       </el-row>
 
+      <el-card shadow="never" class="row" data-testid="managed-card">
+        <div class="managed-head">
+          <b>納管狀態</b>
+          <span class="muted small">agent 5 分鐘內有回報＝已納管；裝了但沒回報＝失聯；沒裝＝未納管</span>
+        </div>
+        <div class="managed">
+          <div
+            v-for="m in data.by_managed"
+            :key="m.key"
+            class="managed-item clickable"
+            :data-testid="`managed-count-${m.key}`"
+            @click="router.push({ name: 'resources', query: { managed_state: m.key } })"
+          >
+            <i :style="{ background: MANAGED_COLOR[m.key] }" />
+            <b>{{ m.count }}</b> {{ m.label }}
+          </div>
+        </div>
+      </el-card>
+
       <el-row :gutter="16" class="row">
         <el-col :span="14">
           <el-card shadow="never" header="各業務線資源數">
@@ -66,6 +86,29 @@ function openLine(node: number) {
 </template>
 
 <style scoped>
+.managed-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.managed {
+  display: flex;
+  gap: 28px;
+  margin-top: 10px;
+  font-size: 15px;
+}
+.managed-item i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.managed-item b {
+  font-size: 22px;
+  margin-right: 4px;
+}
 .row {
   margin-top: 16px;
 }

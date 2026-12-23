@@ -11,6 +11,8 @@ import {
   OfficeBuilding,
   Plus,
   Promotion,
+  Share,
+  Connection,
   Refresh,
   SwitchButton,
   Tickets,
@@ -34,6 +36,8 @@ const menu = computed(() =>
     { path: '/idc', title: '機房與機櫃', icon: OfficeBuilding, perm: 'idc.view' },
     { path: '/virtualization', title: '虛擬化', icon: Monitor, perm: 'resource.view' },
     { path: '/cloud', title: '雲資源', icon: Cloudy, perm: 'resource.view' },
+    { path: '/topology', title: '拓樸圖', icon: Share, perm: 'resource.view' },
+    { path: '/agents', title: 'Agent 與納管', icon: Connection, perm: 'agent.view' },
     { path: '/jobs', title: '採集任務', icon: Refresh, perm: 'job.view' },
     { path: '/changes', title: '變更紀錄', icon: Tickets, perm: 'resource.view' },
     { path: '/vm-requests', title: 'VM 申請', icon: Plus, perm: 'request.view' },
@@ -44,7 +48,11 @@ const menu = computed(() =>
   ].filter((m) => !m.perm || auth.can(m.perm)),
 )
 
-const active = computed(() => (route.path.startsWith('/racks') ? '/idc' : route.path))
+const active = computed(() => {
+  if (route.path.startsWith('/racks')) return '/idc'
+  if (route.path.startsWith('/hosts')) return '/resources'
+  return route.path
+})
 
 const scopeText = computed(() => {
   if (!auth.perms) return ''

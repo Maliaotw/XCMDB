@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="等金鑰檔出現最多幾秒（容器啟動時用）")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("XCMDB_LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     interval = min(max(args.interval, 5), 3600)
 
     deadline = time.monotonic() + args.wait_credentials
@@ -114,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.once:
                     return 0
             else:
-                log.warning("回報被拒：HTTP %s %s", resp.status_code, resp.text[:200])
+                log.warning("回報被拒：HTTP %s %s", resp.status_code, resp.text[:200].replace("\n", " "))
                 if resp.status_code in (401, 403):
                     # The key may have been rotated: read the file again next time.
                     agent.creds = load_credentials(args.credentials) or agent.creds

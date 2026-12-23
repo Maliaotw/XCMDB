@@ -6,7 +6,7 @@ x-backend-env: &backend-env
   DJANGO_SETTINGS_MODULE: config.settings.prod
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-dev-only-not-a-secret}
   DATABASE_URL: postgres://xcmdb:xcmdb@db:5432/xcmdb
-  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend,web   # web: the fake hosts' agents report through nginx
   DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:${WEB_PORT:-8080}
   REFRESH_COOKIE_SECURE: "false"
   SESSION_COOKIE_SECURE: "false"
@@ -31,6 +31,13 @@ x-backend-env: &backend-env
   THROTTLE_LOGIN: ${THROTTLE_LOGIN:-10/min}
   THROTTLE_ANON: ${THROTTLE_ANON:-60/min}
   THROTTLE_USER: ${THROTTLE_USER:-600/min}
+  THROTTLE_AGENT: ${THROTTLE_AGENT:-30/min}
+  # Agent 回報（phase 5）: seed_demo writes the demo agents' keys to the agentkeys volume
+  AGENT_CREDENTIALS_DIR: /var/lib/xcmdb/agent-keys
+  AGENT_SERVER_URL: http://web            # the fake hosts' agents go through nginx, like a real one would
+  AGENT_SIM_SERVER_URL: http://backend:8000
+  AGENT_LOST_SECONDS: ${AGENT_LOST_SECONDS:-300}
+  AGENT_SWEEP_SECONDS: ${AGENT_SWEEP_SECONDS:-30}
 
 services:
   db:
@@ -53,6 +60,8 @@ services:
     build: ./backend
     image: xcmdb-backend:dev
     environment: *backend-env
+    volumes:
+      - agentkeys:/var/lib/xcmdb/agent-keys   # seed_demo writes the demo agents' keys here
     depends_on:
       db:
         condition: service_healthy
@@ -178,17 +187,54 @@ services:
     restart: "no"
 
   fakehost-1: &fakehost
-    build: ./deploy/fakehost
+    build:
+      context: .
+      dockerfile: deploy/fakehost/Dockerfile
     image: xcmdb-fakehost:dev
+    environment:
+      XCMDB_CREDENTIALS: /agent-keys/pay-api-prod-web-01.json   # a real xcmdb-agent runs inside
+      XCMDB_INTERVAL: ${AGENT_INTERVAL:-60}
     volumes:
       - sshpub:/keys:ro
+      - agentkeys:/agent-keys:ro
     depends_on:
       ssh-key:
         condition: service_completed_successfully
-  fakehost-2: { <<: *fakehost, build: !reset null, pull_policy: never }
-  fakehost-3: { <<: *fakehost, build: !reset null, pull_policy: never }
-  fakehost-4: { <<: *fakehost, build: !reset null, pull_policy: never }
-  fakehost-5: { <<: *fakehost, build: !reset null, pull_policy: never }
+  fakehost-2:
+    <<: *fakehost
+    build: !reset null
+    pull_policy: never
+    environment: { XCMDB_CREDENTIALS: /agent-keys/pay-api-prod-web-02.json, XCMDB_INTERVAL: "${AGENT_INTERVAL:-60}" }
+  fakehost-3:
+    <<: *fakehost
+    build: !reset null
+    pull_policy: never
+    environment: { XCMDB_CREDENTIALS: /agent-keys/pay-api-prod-web-03.json, XCMDB_INTERVAL: "${AGENT_INTERVAL:-60}" }
+  fakehost-4:
+    <<: *fakehost
+    build: !reset null
+    pull_policy: never
+    environment: { XCMDB_CREDENTIALS: /agent-keys/pay-api-staging-web-01.json, XCMDB_INTERVAL: "${AGENT_INTERVAL:-60}" }
+  fakehost-5:
+    <<: *fakehost
+    build: !reset null
+    pull_policy: never
+    environment: { XCMDB_CREDENTIALS: /agent-keys/pay-api-staging-web-02.json, XCMDB_INTERVAL: "${AGENT_INTERVAL:-60}" }
+
+  # --- Agent 回報：33 台模擬主機的 agent（簽章、nonce 和真的 agent 一樣，走同一支 API）---------
+  agent-sim:
+    image: xcmdb-backend:dev
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      MIGRATE: "false"
+    command: ["python", "manage.py", "sim_agents", "--credentials", "/var/lib/xcmdb/agent-keys/sim.json",
+              "--interval", "${AGENT_SIM_INTERVAL:-60}"]
+    volumes:
+      - agentkeys:/var/lib/xcmdb/agent-keys:ro
+    depends_on:
+      backend:
+        condition: service_healthy
 
   web:
     build:
@@ -217,3 +263,4 @@ volumes:
   pgdata:
   sshkey:
   sshpub:
+  agentkeys:

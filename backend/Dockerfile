@@ -13,7 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssh-client 
  && pip install --no-cache-dir uv==0.11.32 \
  && useradd --system --uid 1000 --home /app app \
  && install -d -o app -g app -m 700 /var/lib/xcmdb/ssh \
- && install -d -o app -g app -m 755 /var/lib/xcmdb/ssh-public
+ && install -d -o app -g app -m 755 /var/lib/xcmdb/ssh-public \
+ && install -d -o app -g app -m 755 /var/lib/xcmdb/agent-keys
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./

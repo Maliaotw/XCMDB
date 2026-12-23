@@ -259,3 +259,38 @@ export function configStats(stats: unknown): string {
   if (s.failed) parts.push(`${s.failed} 失敗`)
   return parts.join('、') || '—'
 }
+
+// --- 第五期：納管狀態、負載、拓樸 ------------------------------------------------------------------
+export const MANAGED_LABEL: Record<string, string> = { managed: '已納管', lost: '失聯', unmanaged: '未納管' }
+
+export const MANAGED_TAG: Record<string, Tag> = { managed: 'success', lost: 'danger', unmanaged: 'info' }
+
+/** Same colours as the tags, for dots and topology nodes. */
+export const MANAGED_COLOR: Record<string, string> = { managed: '#16a34a', lost: '#dc2626', unmanaged: '#94a3b8' }
+
+export const HOST_KINDS = new Set(['server', 'vm', 'cloud_instance'])
+
+export function fmtBytes(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let v = n
+  let i = 0
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024
+    i++
+  }
+  return `${v >= 10 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`
+}
+
+export function fmtRate(bps: number | null | undefined): string {
+  return bps === null || bps === undefined ? '—' : `${fmtBytes(bps)}/s`
+}
+
+export function fmtAgo(value: string | null | undefined): string {
+  if (!value) return '從未回報'
+  const s = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000))
+  if (s < 60) return `${s} 秒前`
+  if (s < 3600) return `${Math.round(s / 60)} 分鐘前`
+  if (s < 86400) return `${Math.round(s / 3600)} 小時前`
+  return `${Math.round(s / 86400)} 天前`
+}

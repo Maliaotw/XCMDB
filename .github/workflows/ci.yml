@@ -43,7 +43,7 @@ jobs:
           mkdir -p /tmp/xcmdb-ssh /tmp/xcmdb-ssh-pub
           ssh-keygen -q -t ed25519 -N '' -f /tmp/xcmdb-ssh/id_ed25519
           cp /tmp/xcmdb-ssh/id_ed25519.pub /tmp/xcmdb-ssh-pub/authorized_keys
-          docker build -q -t xcmdb-fakehost:ci deploy/fakehost
+          docker build -q -t xcmdb-fakehost:ci -f deploy/fakehost/Dockerfile .
           docker run -d --name fakehost -p 2222:22 -v /tmp/xcmdb-ssh-pub:/keys:ro xcmdb-fakehost:ci
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
