@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
@@ -69,7 +70,12 @@ class RackViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class DeviceViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
-    """實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。"""
+    """實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+
+    Writes lock the racks involved first, so two people racking into the same rack are
+    validated one after the other: the loser gets the friendly 400 instead of racing the
+    exclusion constraint (which Postgres may resolve as a deadlock).
+    """
 
     queryset = Device.objects.select_related("rack__idc", "owner")
     serializer_class = DeviceSerializer
@@ -78,3 +84,20 @@ class DeviceViewSet(ScopedViewSetMixin, viewsets.ModelViewSet):
     search_fields = ["name", "sn", "asset_no", "ip", "mgmt_ip"]
     ordering_fields = ["name", "sn", "warranty_until", "u_start", "updated_at"]
     ordering = ["name"]
+
+    @staticmethod
+    def _lock_racks(*rack_ids):
+        ids = sorted({int(r) for r in rack_ids if str(r).isdigit()})
+        if ids:
+            list(Rack.objects.select_for_update().filter(pk__in=ids).order_by("pk").values_list("pk", flat=True))
+
+    def create(self, request, *args, **kwargs):
+        with transaction.atomic():
+            self._lock_racks(request.data.get("rack"))
+            return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            current = Device.objects.filter(pk=kwargs.get("pk")).values_list("rack_id", flat=True).first()
+            self._lock_racks(current, request.data.get("rack"))
+            return super().update(request, *args, **kwargs)

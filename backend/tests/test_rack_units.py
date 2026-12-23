@@ -1,7 +1,7 @@
 import threading
 
 import pytest
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 
 from apps.assets.models import Device, DeviceKind
 
@@ -77,6 +77,11 @@ def test_concurrent_placement_only_one_wins(world):
             results.append("ok")
         except IntegrityError:
             results.append("conflict")
+        except OperationalError as exc:
+            # Two inserts into the GiST index can wait on each other; Postgres then aborts one
+            # as a deadlock. Either way the loser is refused, which is what this test is about.
+            assert getattr(exc.__cause__, "sqlstate", None) == "40P01", exc
+            results.append("conflict")
         finally:
             connection.close()
 
@@ -87,6 +92,32 @@ def test_concurrent_placement_only_one_wins(world):
         t.join()
     assert sorted(results) == ["conflict", "ok"]
     assert Device.objects.filter(rack=world.rack, u_start=30).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_racking_via_api_gives_one_201_and_one_friendly_400(world):
+    """Same race through the API: the rack lock makes the loser a validation error, never a 500."""
+    from rest_framework.test import APIClient
+
+    barrier = threading.Barrier(2)
+    codes: list[int] = []
+
+    def worker(i):
+        try:
+            client = APIClient()
+            client.force_authenticate(world.users.admin)
+            barrier.wait()
+            res = post_device(client, world, f"api-race-{i}", 30)
+            codes.append(res.status_code)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(codes) == [201, 400]
 
 
 def test_elevation_masks_devices_outside_scope(world, api):

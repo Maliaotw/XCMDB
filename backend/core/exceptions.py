@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, OperationalError
 from django.db.models import ProtectedError, RestrictedError
 from django.http import Http404
 from rest_framework import exceptions, status
@@ -21,6 +21,9 @@ TITLES = {
     429: "請求太頻繁",
 }
 
+
+# deadlock_detected, serialization_failure: the other writer won; retrying is safe.
+RETRYABLE_SQLSTATES = {"40P01", "40001"}
 
 FRIENDLY = {
     "not_authenticated": "請先登入",
@@ -78,6 +81,8 @@ def problem_exception_handler(exc, context):
         exc = exceptions.PermissionDenied()
     elif isinstance(exc, (ProtectedError, RestrictedError)):
         exc = Conflict(detail="還有其他資料引用它，不能刪除")
+    elif isinstance(exc, OperationalError) and getattr(exc.__cause__, "sqlstate", None) in RETRYABLE_SQLSTATES:
+        exc = Conflict(detail="同時有其他人在修改同一筆資料，請重試")
     elif isinstance(exc, IntegrityError):
         message = "資料與既有紀錄衝突"
         if "rack_u_no_overlap" in str(exc):
