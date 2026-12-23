@@ -44,7 +44,12 @@ class BusinessNode(models.Model):
     path = models.CharField(max_length=255, editable=False, db_index=True)
     depth = models.PositiveSmallIntegerField(editable=False, default=0)
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="負責人"
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="負責人",
     )
     description = models.TextField("說明", blank=True)
     sort = models.PositiveSmallIntegerField("排序", default=0)
@@ -57,9 +62,7 @@ class BusinessNode(models.Model):
         ordering = ["path"]
         constraints = [
             models.UniqueConstraint(fields=["parent", "code"], name="uniq_node_code_per_parent"),
-            models.UniqueConstraint(
-                fields=["code"], condition=models.Q(parent__isnull=True), name="uniq_root_code"
-            ),
+            models.UniqueConstraint(fields=["code"], condition=models.Q(parent__isnull=True), name="uniq_root_code"),
         ]
 
     def __str__(self) -> str:

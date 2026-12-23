@@ -52,7 +52,9 @@ class RoleBinding(models.Model):
         verbose_name_plural = "角色綁定"
         constraints = [
             models.CheckConstraint(
-                condition=(models.Q(user__isnull=False, group__isnull=True) | models.Q(user__isnull=True, group__isnull=False)),
+                condition=(
+                    models.Q(user__isnull=False, group__isnull=True) | models.Q(user__isnull=True, group__isnull=False)
+                ),
                 name="binding_user_xor_group",
             ),
             models.UniqueConstraint(fields=["user", "role", "node"], name="uniq_user_role_node"),

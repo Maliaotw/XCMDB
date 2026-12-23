@@ -72,7 +72,7 @@ class ScopedViewSetMixin:
 
     # --- write checks on the *target* node -------------------------------------------------
     def _check_target(self, serializer):
-        if self.scope_field is None or "__" in self.scope_field:
+        if not self.scope_field or "__" in self.scope_field:
             return
         if self.scope_field not in serializer.validated_data:
             return
@@ -82,9 +82,9 @@ class ScopedViewSetMixin:
             raise exceptions.PermissionDenied(f"你不能把資源指派到「{target}」")
 
     def perform_create(self, serializer):
-        if self.scope_field is not None and "__" not in self.scope_field:
-            if self.scope_field not in serializer.validated_data:
-                serializer.validated_data[self.scope_field] = None
+        field = self.scope_field
+        if field and "__" not in field and field not in serializer.validated_data:
+            serializer.validated_data[field] = None
         self._check_target(serializer)
         serializer.save()
 

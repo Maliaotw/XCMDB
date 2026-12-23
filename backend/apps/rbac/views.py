@@ -13,9 +13,7 @@ class MyPermissionsView(APIView):
     @extend_schema(operation_id="me_permissions", responses=MyPermissionsSerializer, summary="我的權限碼與業務線範圍")
     def get(self, request):
         scopes = services.grants_summary(request.user)
-        return Response(
-            {"is_superuser": request.user.is_superuser, "codes": sorted(scopes), "scopes": scopes}
-        )
+        return Response({"is_superuser": request.user.is_superuser, "codes": sorted(scopes), "scopes": scopes})
 
 
 class PermissionViewSet(ScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
@@ -58,7 +56,9 @@ class RoleBindingViewSet(
         if not services.has_on_node(user, self.change_permission, node):
             raise exceptions.PermissionDenied("你不能在這個節點授權")
         # No privilege escalation: you can only hand out what you hold on that node.
-        missing = [c for c in role.permissions.values_list("code", flat=True) if not services.has_on_node(user, c, node)]
+        missing = [
+            c for c in role.permissions.values_list("code", flat=True) if not services.has_on_node(user, c, node)
+        ]
         if missing:
             raise exceptions.PermissionDenied(f"你自己沒有這些權限，不能授予別人：{', '.join(missing)}")
         serializer.save()

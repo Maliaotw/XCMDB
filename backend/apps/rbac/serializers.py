@@ -27,7 +27,18 @@ class RoleBindingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RoleBinding
-        fields = ["id", "user", "user_detail", "group", "group_name", "role", "role_name", "node", "node_name", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "user_detail",
+            "group",
+            "group_name",
+            "role",
+            "role_name",
+            "node",
+            "node_name",
+            "created_at",
+        ]
         read_only_fields = ["created_at"]
 
     def validate(self, attrs):

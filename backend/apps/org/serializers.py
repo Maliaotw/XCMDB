@@ -11,7 +11,19 @@ class BusinessNodeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BusinessNode
-        fields = ["id", "name", "code", "kind", "parent", "path", "depth", "owner", "owner_detail", "description", "sort"]
+        fields = [
+            "id",
+            "name",
+            "code",
+            "kind",
+            "parent",
+            "path",
+            "depth",
+            "owner",
+            "owner_detail",
+            "description",
+            "sort",
+        ]
         read_only_fields = ["path", "depth"]
 
     def validate(self, attrs):

@@ -26,3 +26,6 @@ class LoginLog(models.Model):
         verbose_name = "登入紀錄"
         verbose_name_plural = "登入紀錄"
         ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.username} {'成功' if self.success else '失敗'} @ {self.created_at:%Y-%m-%d %H:%M}"

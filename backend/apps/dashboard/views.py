@@ -35,7 +35,9 @@ class DashboardSummarySerializer(serializers.Serializer):
 
 
 class DashboardSummaryView(APIView):
-    @extend_schema(operation_id="dashboard_summary", responses=DashboardSummarySerializer, summary="儀表板（依你的範圍）")
+    @extend_schema(
+        operation_id="dashboard_summary", responses=DashboardSummarySerializer, summary="儀表板（依你的範圍）"
+    )
     def get(self, request):
         scope = services.scope_for(request.user, "resource.view")
         visible = Resource.objects.filter(scope.q("node"))

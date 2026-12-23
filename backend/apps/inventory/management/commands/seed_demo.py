@@ -1,7 +1,7 @@
 """種子資料：虛構公司「青石網路」. Deterministic (fixed random seed) so screenshots and tests agree.
 
-    python manage.py seed_demo            # only if the database has no resources yet
-    python manage.py seed_demo --reset    # wipe demo data and rebuild
+python manage.py seed_demo            # only if the database has no resources yet
+python manage.py seed_demo --reset    # wipe demo data and rebuild
 """
 
 import random
@@ -30,7 +30,11 @@ LINES = [
 ENVS = [("prod", "prod"), ("staging", "staging")]
 BUSINESS_SERVICES = [s for code, _, services in LINES if code != "it" for s, _ in services]
 
-IDCS = [("tpe-nh", "台北內湖", "台北市內湖區（虛構）", 5), ("ntpc-bq", "新北板橋", "新北市板橋區（虛構）", 4), ("txg", "台中", "台中市西屯區（虛構）", 3)]
+IDCS = [
+    ("tpe-nh", "台北內湖", "台北市內湖區（虛構）", 5),
+    ("ntpc-bq", "新北板橋", "新北市板橋區（虛構）", 4),
+    ("txg", "台中", "台中市西屯區（虛構）", 3),
+]
 
 OWNERS = [
     ("amy.chen", "陳怡君"),
@@ -209,9 +213,17 @@ class Command(BaseCommand):
         for i in range(16):
             self.esxi_servers.append(
                 make(
-                    DeviceKind.SERVER, f"esxi-{i + 1:02d}", 2, virt_prod,
-                    manufacturer="Dell", model="PowerEdge R750", cpu_cores=64, memory_gb=768, disk_gb=3840,
-                    ip=f"10.10.1.{i + 11}", mgmt_ip=f"10.99.1.{i + 11}",
+                    DeviceKind.SERVER,
+                    f"esxi-{i + 1:02d}",
+                    2,
+                    virt_prod,
+                    manufacturer="Dell",
+                    model="PowerEdge R750",
+                    cpu_cores=64,
+                    memory_gb=768,
+                    disk_gb=3840,
+                    ip=f"10.10.1.{i + 11}",
+                    mgmt_ip=f"10.99.1.{i + 11}",
                 )
             )
         for i in range(104):
@@ -219,19 +231,40 @@ class Command(BaseCommand):
             prefix = node.parent.code if node else "srv"
             env = node.code if node else "na"
             make(
-                DeviceKind.SERVER, f"{prefix}-{env}-{i + 1:03d}", rng.choice([1, 1, 2]), node,
-                manufacturer=rng.choice(["Dell", "HPE", "Lenovo"]), model=rng.choice(["R650", "DL360 Gen11", "SR630 V3"]),
-                cpu_cores=rng.choice([16, 32, 48]), memory_gb=rng.choice([64, 128, 256]), disk_gb=rng.choice([960, 1920]),
-                ip=f"10.20.{i // 200}.{i % 200 + 10}", mgmt_ip=f"10.99.2.{i % 250 + 1}",
+                DeviceKind.SERVER,
+                f"{prefix}-{env}-{i + 1:03d}",
+                rng.choice([1, 1, 2]),
+                node,
+                manufacturer=rng.choice(["Dell", "HPE", "Lenovo"]),
+                model=rng.choice(["R650", "DL360 Gen11", "SR630 V3"]),
+                cpu_cores=rng.choice([16, 32, 48]),
+                memory_gb=rng.choice([64, 128, 256]),
+                disk_gb=rng.choice([960, 1920]),
+                ip=f"10.20.{i // 200}.{i % 200 + 10}",
+                mgmt_ip=f"10.99.2.{i % 250 + 1}",
             )
         net_node = self.env_nodes[("dc-net", "prod")]
         for i in range(30):
             role = "core" if i < 4 else ("agg" if i < 10 else "tor")
-            make(DeviceKind.NETWORK, f"sw-{role}-{i + 1:02d}", 1, net_node,
-                 manufacturer=rng.choice(["Cisco", "Arista", "Juniper"]), model="48x25G", mgmt_ip=f"10.99.3.{i + 1}")
+            make(
+                DeviceKind.NETWORK,
+                f"sw-{role}-{i + 1:02d}",
+                1,
+                net_node,
+                manufacturer=rng.choice(["Cisco", "Arista", "Juniper"]),
+                model="48x25G",
+                mgmt_ip=f"10.99.3.{i + 1}",
+            )
         for i in range(10):
-            make(DeviceKind.STORAGE, f"nas-{i + 1:02d}", rng.choice([2, 3, 4]), virt_prod,
-                 manufacturer=rng.choice(["NetApp", "Synology"]), model="AFF A250", disk_gb=rng.choice([61440, 122880]))
+            make(
+                DeviceKind.STORAGE,
+                f"nas-{i + 1:02d}",
+                rng.choice([2, 3, 4]),
+                virt_prod,
+                manufacturer=rng.choice(["NetApp", "Synology"]),
+                model="AFF A250",
+                disk_gb=rng.choice([61440, 122880]),
+            )
         for i in range(20):
             node = net_node if rng.random() < 0.6 else None
             make(DeviceKind.OTHER, f"{rng.choice(['pdu', 'kvm', 'console'])}-{i + 1:02d}", 1, node, manufacturer="APC")
@@ -240,7 +273,7 @@ class Command(BaseCommand):
         rng = self.rng
         self.hypervisors = []
         idx = 0
-        for v, (vname, site) in enumerate([("vc-tpe", "台北"), ("vc-txg", "台中")]):
+        for vname, site in [("vc-tpe", "台北"), ("vc-txg", "台中")]:
             vc = VCenter.objects.create(name=vname, host=f"{vname}.qingshi.example", version="8.0.3")
             for c in range(2):
                 cluster = Cluster.objects.create(vcenter=vc, name=f"{site}-cluster-{c + 1}")
@@ -249,8 +282,13 @@ class Command(BaseCommand):
                     idx += 1
                     self.hypervisors.append(
                         Hypervisor.objects.create(
-                            cluster=cluster, device=server, name=f"{server.name}.qingshi.example", ip=server.ip,
-                            version="8.0 U3", cpu_cores=server.cpu_cores, memory_gb=server.memory_gb,
+                            cluster=cluster,
+                            device=server,
+                            name=f"{server.name}.qingshi.example",
+                            ip=server.ip,
+                            version="8.0 U3",
+                            cpu_cores=server.cpu_cores,
+                            memory_gb=server.memory_gb,
                         )
                     )
         for i in range(300):
@@ -274,17 +312,40 @@ class Command(BaseCommand):
     def _cloud(self):
         rng = self.rng
         specs = [
-            (Provider.AWS, "qingshi-prod", "111122223333", [("ap-northeast-1", "東京"), ("ap-southeast-1", "新加坡")], 60, 8,
-             ["t3.medium", "m6i.large", "c6i.xlarge"], ["mysql", "postgres"], "db.r6g.large"),
-            (Provider.ALIYUN, "qingshi-cn", "1234567890123456", [("cn-hongkong", "香港"), ("ap-southeast-1", "新加坡")], 40, 4,
-             ["ecs.g7.large", "ecs.c7.xlarge"], ["MySQL", "PostgreSQL"], "mysql.n2.medium.1"),
+            (
+                Provider.AWS,
+                "qingshi-prod",
+                "111122223333",
+                [("ap-northeast-1", "東京"), ("ap-southeast-1", "新加坡")],
+                60,
+                8,
+                ["t3.medium", "m6i.large", "c6i.xlarge"],
+                ["mysql", "postgres"],
+                "db.r6g.large",
+            ),
+            (
+                Provider.ALIYUN,
+                "qingshi-cn",
+                "1234567890123456",
+                [("cn-hongkong", "香港"), ("ap-southeast-1", "新加坡")],
+                40,
+                4,
+                ["ecs.g7.large", "ecs.c7.xlarge"],
+                ["MySQL", "PostgreSQL"],
+                "mysql.n2.medium.1",
+            ),
         ]
         for provider, name, account_id, regions, n_inst, n_db, types, engines, db_class in specs:
             account = CloudAccount.objects.create(provider=provider, name=name, account_id=account_id)
             region_objs = []
             for r, (code, rname) in enumerate(regions):
                 region = CloudRegion.objects.create(account=account, code=code, name=rname)
-                vpc = VPC.objects.create(region=region, vpc_id=f"vpc-{provider}-{r + 1:03d}", name=f"{rname}-main", cidr=f"172.{16 + r}.0.0/16")
+                vpc = VPC.objects.create(
+                    region=region,
+                    vpc_id=f"vpc-{provider}-{r + 1:03d}",
+                    name=f"{rname}-main",
+                    cidr=f"172.{16 + r}.0.0/16",
+                )
                 region_objs.append((region, vpc))
             for i in range(n_inst):
                 region, vpc = rng.choice(region_objs)
@@ -293,10 +354,17 @@ class Command(BaseCommand):
                 env = node.code if node else "na"
                 iid = f"i-{provider[:2]}{i:010x}" if provider == Provider.AWS else f"i-{provider[:2]}{i:012d}"
                 CloudInstance.objects.create(
-                    region=region, vpc=vpc, name=f"{prefix}-{env}-{provider}-{i + 1:03d}", instance_id=iid,
-                    instance_type=rng.choice(types), ip=f"172.{16 + region_objs.index((region, vpc))}.{i // 200}.{i % 200 + 10}",
-                    public_ip=None, state="running" if rng.random() < 0.93 else "stopped",
-                    zone=f"{region.code}{rng.choice('abc')}", node=node, owner=self._owner() if node else None,
+                    region=region,
+                    vpc=vpc,
+                    name=f"{prefix}-{env}-{provider}-{i + 1:03d}",
+                    instance_id=iid,
+                    instance_type=rng.choice(types),
+                    ip=f"172.{16 + region_objs.index((region, vpc))}.{i // 200}.{i % 200 + 10}",
+                    public_ip=None,
+                    state="running" if rng.random() < 0.93 else "stopped",
+                    zone=f"{region.code}{rng.choice('abc')}",
+                    node=node,
+                    owner=self._owner() if node else None,
                     tags=self._tags_for(node),
                 )
             for i in range(n_db):
@@ -305,19 +373,28 @@ class Command(BaseCommand):
                 prefix = node.parent.code if node else "db"
                 env = node.code if node else "na"
                 CloudDatabase.objects.create(
-                    region=region, vpc=vpc, name=f"{prefix}-{env}-{provider}-db-{i + 1:02d}", db_id=f"{provider}-db-{i + 1:03d}",
-                    engine=rng.choice(engines), engine_version="8.0", db_class=db_class,
-                    endpoint=f"{provider}-db-{i + 1:03d}.{region.code}.example.internal", node=node,
-                    owner=self._owner() if node else None, tags=self._tags_for(node),
+                    region=region,
+                    vpc=vpc,
+                    name=f"{prefix}-{env}-{provider}-db-{i + 1:02d}",
+                    db_id=f"{provider}-db-{i + 1:03d}",
+                    engine=rng.choice(engines),
+                    engine_version="8.0",
+                    db_class=db_class,
+                    endpoint=f"{provider}-db-{i + 1:03d}.{region.code}.example.internal",
+                    node=node,
+                    owner=self._owner() if node else None,
+                    tags=self._tags_for(node),
                 )
 
     def _report(self):
         total = Resource.objects.count()
         unassigned = Resource.objects.filter(node=None).count()
-        self.stdout.write(self.style.SUCCESS(
-            f"完成：業務線節點 {BusinessNode.objects.count()}、機房 {IDC.objects.count()}、機櫃 {Rack.objects.count()}、"
-            f"實體設備 {Device.objects.count()}、ESXi {Hypervisor.objects.count()}、VM {VirtualMachine.objects.count()}、"
-            f"雲主機 {CloudInstance.objects.count()}、雲資料庫 {CloudDatabase.objects.count()}；"
-            f"資源合計 {total}，未歸屬 {unassigned}（{unassigned * 100 // max(total, 1)}%）"
-        ))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"完成：業務線節點 {BusinessNode.objects.count()}、機房 {IDC.objects.count()}、機櫃 {Rack.objects.count()}、"
+                f"實體設備 {Device.objects.count()}、ESXi {Hypervisor.objects.count()}、VM {VirtualMachine.objects.count()}、"
+                f"雲主機 {CloudInstance.objects.count()}、雲資料庫 {CloudDatabase.objects.count()}；"
+                f"資源合計 {total}，未歸屬 {unassigned}（{unassigned * 100 // max(total, 1)}%）"
+            )
+        )
         self.stdout.write("示範帳號：" + "、".join(f"{u}（{d}）" for u, _, _, _, d in DEMO_USERS))

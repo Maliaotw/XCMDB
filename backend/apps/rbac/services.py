@@ -122,6 +122,7 @@ def visible_node_ids(user, code: str = "business.view") -> tuple[set[int], set[i
 
 def grants_summary(user) -> dict:
     from apps.org.models import BusinessNode
+
     from .registry import CODES
 
     if user.is_superuser:

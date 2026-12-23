@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import authenticate
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, permissions, status
+from rest_framework import exceptions, generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -9,6 +9,15 @@ from rest_framework.views import APIView
 from . import auth
 from .models import LoginLog, User
 from .serializers import AccessTokenSerializer, LoginSerializer, MeSerializer, UserBriefSerializer
+
+
+def _unauthorized(detail: str, code: str = "401") -> Response:
+    # Built by hand: these views have no authenticator, so DRF would turn 401 into 403.
+    return Response(
+        {"type": f"https://xcmdb.dev/problems/{code}", "title": "需要登入", "status": 401, "detail": detail},
+        status=status.HTTP_401_UNAUTHORIZED,
+        content_type="application/problem+json",
+    )
 
 
 def _client_ip(request) -> str | None:
@@ -43,16 +52,7 @@ class LoginView(APIView):
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
         )
         if user is None:
-            return Response(
-                {
-                    "type": "https://xcmdb.dev/problems/invalid_credentials",
-                    "title": "需要登入",
-                    "status": 401,
-                    "detail": "帳號或密碼錯誤",
-                },
-                status=status.HTTP_401_UNAUTHORIZED,
-                content_type="application/problem+json",
-            )
+            return _unauthorized("帳號或密碼錯誤", "invalid_credentials")
         pair = auth.issue_tokens(user)
         response = Response({"access": pair.access})
         auth.set_refresh_cookie(response, pair.refresh)
@@ -72,12 +72,13 @@ class RefreshView(APIView):
     def post(self, request):
         token = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if not token:
-            return Response(
-                {"type": "https://xcmdb.dev/problems/401", "title": "需要登入", "status": 401, "detail": "沒有登入資訊"},
-                status=status.HTTP_401_UNAUTHORIZED,
-                content_type="application/problem+json",
-            )
-        pair = auth.rotate(token)
+            return _unauthorized("沒有登入資訊")
+        try:
+            pair = auth.rotate(token)
+        except exceptions.AuthenticationFailed as exc:
+            response = _unauthorized(str(exc.detail), "token_not_valid")
+            auth.clear_refresh_cookie(response)
+            return response
         response = Response({"access": pair.access})
         auth.set_refresh_cookie(response, pair.refresh)
         return response

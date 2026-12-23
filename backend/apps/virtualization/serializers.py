@@ -29,7 +29,18 @@ class HypervisorSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Hypervisor
-        fields = ["id", "cluster", "cluster_name", "device", "name", "ip", "version", "cpu_cores", "memory_gb", "vm_count"]
+        fields = [
+            "id",
+            "cluster",
+            "cluster_name",
+            "device",
+            "name",
+            "ip",
+            "version",
+            "cpu_cores",
+            "memory_gb",
+            "vm_count",
+        ]
 
 
 class VirtualMachineSerializer(NodeLabelMixin, serializers.ModelSerializer):

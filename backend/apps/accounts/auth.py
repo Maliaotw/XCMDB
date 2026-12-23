@@ -4,6 +4,7 @@ If simplejwt stops tracking Django releases, swap the internals here (PyJWT or s
 and nothing else in the codebase has to change.
 """
 
+import contextlib
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -49,10 +50,8 @@ def rotate(refresh_token: str) -> TokenPair:
 def revoke(refresh_token: str | None) -> None:
     if not refresh_token:
         return
-    try:
+    with contextlib.suppress(TokenError):
         RefreshToken(refresh_token).blacklist()
-    except TokenError:
-        pass
 
 
 def set_refresh_cookie(response, refresh_token: str) -> None:

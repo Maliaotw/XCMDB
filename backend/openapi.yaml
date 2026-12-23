@@ -1,0 +1,3998 @@
+openapi: 3.0.3
+info:
+  title: XCMDB API
+  version: 2.0.0-phase1
+  description: XCMDB v2：機房資產 → 虛擬機、雲資源，業務線 × RBAC 權限。
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: auth_login
+      summary: 登入，回傳 access token 並設定 refresh cookie
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+          description: ''
+  /api/v1/auth/logout:
+    post:
+      operationId: auth_logout
+      summary: 登出並作廢 refresh token
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/refresh:
+    post:
+      operationId: auth_refresh
+      summary: 用 refresh cookie 換新的 access token（refresh 會輪替）
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+          description: ''
+  /api/v1/business-nodes:
+    get:
+      operationId: business_nodes_list
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          title: 層級
+          enum:
+          - company
+          - env
+          - line
+          - service
+        description: |-
+          * `company` - 公司
+          * `line` - 業務線
+          * `service` - 服務
+          * `env` - 環境
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: parent
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - business-nodes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBusinessNodeList'
+          description: ''
+    post:
+      operationId: business_nodes_create
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      tags:
+      - business-nodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessNodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BusinessNodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BusinessNodeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessNode'
+          description: ''
+  /api/v1/business-nodes/{id}:
+    get:
+      operationId: business_nodes_retrieve
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 業務線節點.
+        required: true
+      tags:
+      - business-nodes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessNode'
+          description: ''
+    put:
+      operationId: business_nodes_update
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 業務線節點.
+        required: true
+      tags:
+      - business-nodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessNodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BusinessNodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BusinessNodeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessNode'
+          description: ''
+    patch:
+      operationId: business_nodes_partial_update
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 業務線節點.
+        required: true
+      tags:
+      - business-nodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBusinessNodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBusinessNodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBusinessNodeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessNode'
+          description: ''
+    delete:
+      operationId: business_nodes_destroy
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 業務線節點.
+        required: true
+      tags:
+      - business-nodes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/business-nodes/tree:
+    get:
+      operationId: business_nodes_tree
+      description: 業務線節點. Changing a node needs `business.change` on it; creating
+        needs it on the parent.
+      summary: 業務線樹（含資源數）
+      tags:
+      - business-nodes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessTree'
+          description: ''
+  /api/v1/cloud-accounts:
+    get:
+      operationId: cloud_accounts_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: provider
+        schema:
+          type: string
+          title: 雲廠商
+          enum:
+          - aliyun
+          - aws
+        description: |-
+          * `aws` - AWS
+          * `aliyun` - 阿里雲
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - cloud-accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCloudAccountList'
+          description: ''
+  /api/v1/cloud-accounts/{id}:
+    get:
+      operationId: cloud_accounts_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 雲帳號.
+        required: true
+      tags:
+      - cloud-accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloudAccount'
+          description: ''
+  /api/v1/cloud-databases:
+    get:
+      operationId: cloud_databases_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: query
+        name: engine
+        schema:
+          type: string
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: region
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          title: 來源
+          enum:
+          - aliyun
+          - aws
+          - idc
+          - vcenter
+        description: |-
+          * `idc` - 機房
+          * `vcenter` - vCenter
+          * `aws` - AWS
+          * `aliyun` - 阿里雲
+      tags:
+      - cloud-databases
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCloudDatabaseList'
+          description: ''
+  /api/v1/cloud-databases/{id}:
+    get:
+      operationId: cloud_databases_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 雲資料庫.
+        required: true
+      tags:
+      - cloud-databases
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloudDatabase'
+          description: ''
+  /api/v1/cloud-instances:
+    get:
+      operationId: cloud_instances_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: region
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          title: 來源
+          enum:
+          - aliyun
+          - aws
+          - idc
+          - vcenter
+        description: |-
+          * `idc` - 機房
+          * `vcenter` - vCenter
+          * `aws` - AWS
+          * `aliyun` - 阿里雲
+      - in: query
+        name: state
+        schema:
+          type: string
+      tags:
+      - cloud-instances
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCloudInstanceList'
+          description: ''
+  /api/v1/cloud-instances/{id}:
+    get:
+      operationId: cloud_instances_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 雲主機.
+        required: true
+      tags:
+      - cloud-instances
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloudInstance'
+          description: ''
+  /api/v1/clusters:
+    get:
+      operationId: clusters_list
+      description: Virtualization inventory is platform-level; phase 2 collectors
+        write it.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: vcenter
+        schema:
+          type: integer
+      tags:
+      - clusters
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedClusterList'
+          description: ''
+  /api/v1/clusters/{id}:
+    get:
+      operationId: clusters_retrieve
+      description: Virtualization inventory is platform-level; phase 2 collectors
+        write it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 叢集.
+        required: true
+      tags:
+      - clusters
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cluster'
+          description: ''
+  /api/v1/dashboard/summary:
+    get:
+      operationId: dashboard_summary
+      summary: 儀表板（依你的範圍）
+      tags:
+      - dashboard
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+          description: ''
+  /api/v1/devices:
+    get:
+      operationId: devices_list
+      description: 實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+      parameters:
+      - in: query
+        name: device_kind
+        schema:
+          type: string
+          title: 設備類型
+          enum:
+          - network
+          - other
+          - server
+          - storage
+        description: |-
+          * `server` - Server
+          * `network` - Network
+          * `storage` - Storage
+          * `other` - Other
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: rack
+        schema:
+          type: integer
+      - in: query
+        name: rack__idc
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          title: 狀態
+          enum:
+          - idle
+          - in_use
+          - maintenance
+          - retired
+        description: |-
+          * `in_use` - 使用中
+          * `idle` - 閒置
+          * `maintenance` - 維修中
+          * `retired` - 已下線
+      tags:
+      - devices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDeviceList'
+          description: ''
+    post:
+      operationId: devices_create
+      description: 實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+      tags:
+      - devices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: ''
+  /api/v1/devices/{id}:
+    get:
+      operationId: devices_retrieve
+      description: 實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 實體設備.
+        required: true
+      tags:
+      - devices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: ''
+    put:
+      operationId: devices_update
+      description: 實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 實體設備.
+        required: true
+      tags:
+      - devices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: ''
+    patch:
+      operationId: devices_partial_update
+      description: 實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 實體設備.
+        required: true
+      tags:
+      - devices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: ''
+    delete:
+      operationId: devices_destroy
+      description: 實體設備. 上架／下架就是改 rack + u_start；ops 只能動自己業務線的設備。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 實體設備.
+        required: true
+      tags:
+      - devices
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/hypervisors:
+    get:
+      operationId: hypervisors_list
+      description: Virtualization inventory is platform-level; phase 2 collectors
+        write it.
+      parameters:
+      - in: query
+        name: cluster
+        schema:
+          type: integer
+      - in: query
+        name: cluster__vcenter
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - hypervisors
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHypervisorList'
+          description: ''
+  /api/v1/hypervisors/{id}:
+    get:
+      operationId: hypervisors_retrieve
+      description: Virtualization inventory is platform-level; phase 2 collectors
+        write it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 虛擬化主機.
+        required: true
+      tags:
+      - hypervisors
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hypervisor'
+          description: ''
+  /api/v1/idcs:
+    get:
+      operationId: idcs_list
+      description: 機房是平台層級：有 idc.view 就看得到，修改要在公司節點有 idc.change。
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - idcs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIDCList'
+          description: ''
+    post:
+      operationId: idcs_create
+      description: 機房是平台層級：有 idc.view 就看得到，修改要在公司節點有 idc.change。
+      tags:
+      - idcs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IDCRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IDCRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IDCRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDC'
+          description: ''
+  /api/v1/idcs/{id}:
+    get:
+      operationId: idcs_retrieve
+      description: 機房是平台層級：有 idc.view 就看得到，修改要在公司節點有 idc.change。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機房.
+        required: true
+      tags:
+      - idcs
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDC'
+          description: ''
+    put:
+      operationId: idcs_update
+      description: 機房是平台層級：有 idc.view 就看得到，修改要在公司節點有 idc.change。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機房.
+        required: true
+      tags:
+      - idcs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IDCRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IDCRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IDCRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDC'
+          description: ''
+    patch:
+      operationId: idcs_partial_update
+      description: 機房是平台層級：有 idc.view 就看得到，修改要在公司節點有 idc.change。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機房.
+        required: true
+      tags:
+      - idcs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedIDCRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedIDCRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedIDCRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDC'
+          description: ''
+    delete:
+      operationId: idcs_destroy
+      description: 機房是平台層級：有 idc.view 就看得到，修改要在公司節點有 idc.change。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機房.
+        required: true
+      tags:
+      - idcs
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/me:
+    get:
+      operationId: me_retrieve
+      summary: 目前登入者
+      tags:
+      - me
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v1/me/permissions:
+    get:
+      operationId: me_permissions
+      summary: 我的權限碼與業務線範圍
+      tags:
+      - me
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyPermissions'
+          description: ''
+  /api/v1/permissions:
+    get:
+      operationId: permissions_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - permissions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Permission'
+          description: ''
+  /api/v1/permissions/{code}:
+    get:
+      operationId: permissions_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+          title: 權限碼
+        required: true
+      tags:
+      - permissions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+          description: ''
+  /api/v1/racks:
+    get:
+      operationId: racks_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: query
+        name: idc
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - racks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRackList'
+          description: ''
+    post:
+      operationId: racks_create
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      tags:
+      - racks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RackRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RackRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RackRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rack'
+          description: ''
+  /api/v1/racks/{id}:
+    get:
+      operationId: racks_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機櫃.
+        required: true
+      tags:
+      - racks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rack'
+          description: ''
+    put:
+      operationId: racks_update
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機櫃.
+        required: true
+      tags:
+      - racks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RackRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RackRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RackRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rack'
+          description: ''
+    patch:
+      operationId: racks_partial_update
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機櫃.
+        required: true
+      tags:
+      - racks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRackRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRackRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRackRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rack'
+          description: ''
+    delete:
+      operationId: racks_destroy
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機櫃.
+        required: true
+      tags:
+      - racks
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/racks/{id}/elevation:
+    get:
+      operationId: racks_elevation
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      summary: 機櫃 U 位圖
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 機櫃.
+        required: true
+      tags:
+      - racks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RackElevation'
+          description: ''
+  /api/v1/resources:
+    get:
+      operationId: resources_list
+      description: |-
+        統一資源清單：機房設備、VM、雲主機、雲資料庫同一張表、同一種欄位.
+
+        PATCH 只改共用欄位：業務線節點、負責人、狀態、標籤、備註（＝指派業務線）。
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: array
+          items:
+            type: string
+            title: 類型
+            enum:
+            - cloud_database
+            - cloud_instance
+            - network
+            - other
+            - server
+            - storage
+            - vm
+        description: |-
+          * `server` - 伺服器
+          * `network` - 網通設備
+          * `storage` - 儲存設備
+          * `other` - 其他設備
+          * `vm` - 虛擬機
+          * `cloud_instance` - 雲主機
+          * `cloud_database` - 雲資料庫
+        explode: true
+        style: form
+      - in: query
+        name: managed_state
+        schema:
+          type: array
+          items:
+            type: string
+            title: 納管狀態
+            enum:
+            - lost
+            - managed
+            - unmanaged
+        description: |-
+          * `managed` - 已納管
+          * `lost` - 失聯
+          * `unmanaged` - 未納管
+        explode: true
+        style: form
+      - in: query
+        name: node
+        schema:
+          type: integer
+        description: 業務線節點（含整棵子樹）
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: owner
+        schema:
+          type: integer
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: 名稱或 IP
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: array
+          items:
+            type: string
+            title: 來源
+            enum:
+            - aliyun
+            - aws
+            - idc
+            - vcenter
+        description: |-
+          * `idc` - 機房
+          * `vcenter` - vCenter
+          * `aws` - AWS
+          * `aliyun` - 阿里雲
+        explode: true
+        style: form
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            title: 狀態
+            enum:
+            - idle
+            - in_use
+            - maintenance
+            - retired
+        description: |-
+          * `in_use` - 使用中
+          * `idle` - 閒置
+          * `maintenance` - 維修中
+          * `retired` - 已下線
+        explode: true
+        style: form
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+        description: 只看未歸屬
+      tags:
+      - resources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResourceList'
+          description: ''
+  /api/v1/resources/{id}:
+    get:
+      operationId: resources_retrieve
+      description: |-
+        統一資源清單：機房設備、VM、雲主機、雲資料庫同一張表、同一種欄位.
+
+        PATCH 只改共用欄位：業務線節點、負責人、狀態、標籤、備註（＝指派業務線）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 資源.
+        required: true
+      tags:
+      - resources
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceDetail'
+          description: ''
+    patch:
+      operationId: resources_partial_update
+      description: |-
+        統一資源清單：機房設備、VM、雲主機、雲資料庫同一張表、同一種欄位.
+
+        PATCH 只改共用欄位：業務線節點、負責人、狀態、標籤、備註（＝指派業務線）。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 資源.
+        required: true
+      tags:
+      - resources
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedResourceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedResourceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedResourceRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resource'
+          description: ''
+  /api/v1/role-bindings:
+    get:
+      operationId: role_bindings_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: query
+        name: group
+        schema:
+          type: integer
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: role
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: user
+        schema:
+          type: integer
+      tags:
+      - role-bindings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRoleBindingList'
+          description: ''
+    post:
+      operationId: role_bindings_create
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      tags:
+      - role-bindings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleBindingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoleBindingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoleBindingRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleBinding'
+          description: ''
+  /api/v1/role-bindings/{id}:
+    get:
+      operationId: role_bindings_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 角色綁定.
+        required: true
+      tags:
+      - role-bindings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleBinding'
+          description: ''
+    delete:
+      operationId: role_bindings_destroy
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 角色綁定.
+        required: true
+      tags:
+      - role-bindings
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/roles:
+    get:
+      operationId: roles_list
+      description: Roles are built-in in phase 1; the editor comes with the 權限管理介面
+        in phase 3.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - roles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+          description: ''
+  /api/v1/roles/{id}:
+    get:
+      operationId: roles_retrieve
+      description: Roles are built-in in phase 1; the editor comes with the 權限管理介面
+        in phase 3.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 角色.
+        required: true
+      tags:
+      - roles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+          description: ''
+  /api/v1/users:
+    get:
+      operationId: users_list
+      description: Active users, for picking a resource owner. Only exposes id / username
+        / name.
+      summary: 可選的負責人清單
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - users
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserBrief'
+          description: ''
+  /api/v1/vcenters:
+    get:
+      operationId: vcenters_list
+      description: Virtualization inventory is platform-level; phase 2 collectors
+        write it.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - vcenters
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVCenterList'
+          description: ''
+  /api/v1/vcenters/{id}:
+    get:
+      operationId: vcenters_retrieve
+      description: Virtualization inventory is platform-level; phase 2 collectors
+        write it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this vCenter.
+        required: true
+      tags:
+      - vcenters
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VCenter'
+          description: ''
+  /api/v1/vms:
+    get:
+      operationId: vms_list
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: query
+        name: hypervisor
+        schema:
+          type: integer
+      - in: query
+        name: hypervisor__cluster
+        schema:
+          type: integer
+      - in: query
+        name: node
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: power_state
+        schema:
+          type: string
+          title: 電源
+          enum:
+          - 'off'
+          - 'on'
+          - suspended
+        description: |-
+          * `on` - 開機
+          * `off` - 關機
+          * `suspended` - 暫停
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - vms
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVirtualMachineList'
+          description: ''
+  /api/v1/vms/{id}:
+    get:
+      operationId: vms_retrieve
+      description: |-
+        - `scope_field`: lookup from the model to its BusinessNode (e.g. "node"). `None` means a
+          platform-level object (機房、機櫃、vCenter…): viewing needs the code anywhere, changing
+          needs it on the root node.
+        - `view_permission` filters every queryset, so list/detail never leak rows.
+        - `change_permission` / `delete_permission` are checked on the object and on the target
+          node of a create/update.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 虛擬機.
+        required: true
+      tags:
+      - vms
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VirtualMachine'
+          description: ''
+components:
+  schemas:
+    AccessToken:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+      required:
+      - access
+    BusinessNode:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        code:
+          type: string
+          title: 代碼
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/NodeKindEnum'
+          title: 層級
+        parent:
+          type: integer
+          nullable: true
+          title: 上層
+        path:
+          type: string
+          readOnly: true
+        depth:
+          type: integer
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        owner_detail:
+          allOf:
+          - $ref: '#/components/schemas/UserBrief'
+          readOnly: true
+        description:
+          type: string
+          title: 說明
+        sort:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 排序
+      required:
+      - code
+      - depth
+      - id
+      - kind
+      - name
+      - owner_detail
+      - path
+    BusinessNodeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          title: 代碼
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/NodeKindEnum'
+          title: 層級
+        parent:
+          type: integer
+          nullable: true
+          title: 上層
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        description:
+          type: string
+          title: 說明
+        sort:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 排序
+      required:
+      - code
+      - kind
+      - name
+    BusinessTree:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreeNode'
+        unassigned_count:
+          type: integer
+          nullable: true
+          description: 未歸屬資源數；只有綁在公司節點的人看得到，其他人是 null
+      required:
+      - nodes
+      - unassigned_count
+    CloudAccount:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        provider:
+          allOf:
+          - $ref: '#/components/schemas/ProviderEnum'
+          title: 雲廠商
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        account_id:
+          type: string
+          title: 帳號 ID
+          maxLength: 64
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CloudRegion'
+          readOnly: true
+      required:
+      - account_id
+      - id
+      - name
+      - provider
+      - regions
+    CloudDatabase:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        provider:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 128
+        db_id:
+          type: string
+          title: 資料庫 ID
+          maxLength: 64
+        engine:
+          type: string
+          title: 引擎
+          maxLength: 32
+        engine_version:
+          type: string
+          title: 版本
+          maxLength: 32
+        db_class:
+          type: string
+          title: 規格
+          maxLength: 64
+        endpoint:
+          type: string
+          title: 連線位址
+          maxLength: 255
+        region:
+          type: integer
+        region_code:
+          type: string
+          readOnly: true
+        vpc:
+          type: integer
+          nullable: true
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        tags:
+          title: 標籤
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - db_class
+      - db_id
+      - engine
+      - id
+      - name
+      - node_label
+      - provider
+      - region
+      - region_code
+      - updated_at
+    CloudInstance:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        provider:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 128
+        instance_id:
+          type: string
+          title: 實例 ID
+          maxLength: 64
+        instance_type:
+          type: string
+          title: 規格
+          maxLength: 64
+        ip:
+          type: string
+          nullable: true
+        public_ip:
+          type: string
+          nullable: true
+          title: 公網 IP
+        state:
+          type: string
+          title: 狀態
+          maxLength: 32
+        zone:
+          type: string
+          title: 可用區
+          maxLength: 32
+        region:
+          type: integer
+        region_code:
+          type: string
+          readOnly: true
+        vpc:
+          type: integer
+          nullable: true
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        tags:
+          title: 標籤
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - id
+      - instance_id
+      - instance_type
+      - name
+      - node_label
+      - provider
+      - region
+      - region_code
+      - updated_at
+    CloudRegion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          title: Region
+          maxLength: 32
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+      required:
+      - code
+      - id
+    Cluster:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        vcenter:
+          type: integer
+        vcenter_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          title: 叢集
+          maxLength: 64
+        hypervisor_count:
+          type: integer
+          readOnly: true
+      required:
+      - hypervisor_count
+      - id
+      - name
+      - vcenter
+      - vcenter_name
+    CountItem:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - key
+      - label
+    DashboardSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        unassigned:
+          type: integer
+          nullable: true
+          description: 只有公司層級範圍才算得出來
+        by_line:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineCount'
+        by_source:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountItem'
+        by_kind:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountItem'
+        warranty_expiring:
+          type: integer
+          description: 90 天內過保的實體設備
+      required:
+      - by_kind
+      - by_line
+      - by_source
+      - total
+      - unassigned
+      - warranty_expiring
+    Device:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 128
+        device_kind:
+          allOf:
+          - $ref: '#/components/schemas/DeviceKindEnum'
+          title: 設備類型
+        sn:
+          type: string
+          title: 序號
+          maxLength: 64
+        asset_no:
+          type: string
+          title: 資產編號
+          maxLength: 64
+        manufacturer:
+          type: string
+          title: 廠牌
+          maxLength: 64
+        model:
+          type: string
+          title: 型號
+          maxLength: 64
+        ip:
+          type: string
+          nullable: true
+        mgmt_ip:
+          type: string
+          nullable: true
+          title: 管理 IP (iDRAC)
+        cpu_cores:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: CPU 核心
+        memory_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 記憶體 (GB)
+        disk_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 磁碟 (GB)
+        warranty_until:
+          type: string
+          format: date
+          nullable: true
+          title: 保固到期
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        rack:
+          type: integer
+          nullable: true
+          title: 機櫃
+        rack_name:
+          type: string
+          readOnly: true
+        u_start:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: 起始 U
+          description: 由下往上，從 1 開始
+        u_height:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 高度 (U)
+        u_end:
+          type: integer
+          readOnly: true
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        owner_detail:
+          allOf:
+          - $ref: '#/components/schemas/UserBrief'
+          readOnly: true
+        tags:
+          title: 標籤
+        remark:
+          type: string
+          title: 備註
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - device_kind
+      - id
+      - name
+      - node_label
+      - owner_detail
+      - rack_name
+      - sn
+      - u_end
+      - updated_at
+    DeviceKindEnum:
+      enum:
+      - server
+      - network
+      - storage
+      - other
+      type: string
+      description: |-
+        * `server` - Server
+        * `network` - Network
+        * `storage` - Storage
+        * `other` - Other
+    DeviceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 128
+        device_kind:
+          allOf:
+          - $ref: '#/components/schemas/DeviceKindEnum'
+          title: 設備類型
+        sn:
+          type: string
+          minLength: 1
+          title: 序號
+          maxLength: 64
+        asset_no:
+          type: string
+          title: 資產編號
+          maxLength: 64
+        manufacturer:
+          type: string
+          title: 廠牌
+          maxLength: 64
+        model:
+          type: string
+          title: 型號
+          maxLength: 64
+        ip:
+          type: string
+          nullable: true
+          minLength: 1
+        mgmt_ip:
+          type: string
+          nullable: true
+          minLength: 1
+          title: 管理 IP (iDRAC)
+        cpu_cores:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: CPU 核心
+        memory_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 記憶體 (GB)
+        disk_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 磁碟 (GB)
+        warranty_until:
+          type: string
+          format: date
+          nullable: true
+          title: 保固到期
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        rack:
+          type: integer
+          nullable: true
+          title: 機櫃
+        u_start:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: 起始 U
+          description: 由下往上，從 1 開始
+        u_height:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 高度 (U)
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        tags:
+          title: 標籤
+        remark:
+          type: string
+          title: 備註
+      required:
+      - device_kind
+      - name
+      - sn
+    Hypervisor:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        cluster:
+          type: integer
+        cluster_name:
+          type: string
+          readOnly: true
+        device:
+          type: integer
+          nullable: true
+          title: 實體機
+        name:
+          type: string
+          title: 主機名稱
+          maxLength: 128
+        ip:
+          type: string
+          nullable: true
+        version:
+          type: string
+          title: ESXi 版本
+          maxLength: 32
+        cpu_cores:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: CPU 核心
+        memory_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 記憶體 (GB)
+        vm_count:
+          type: integer
+          readOnly: true
+      required:
+      - cluster
+      - cluster_name
+      - id
+      - name
+      - vm_count
+    IDC:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 機房
+          maxLength: 64
+        code:
+          type: string
+          title: 代碼
+          maxLength: 32
+          pattern: ^[-a-zA-Z0-9_]+$
+        address:
+          type: string
+          title: 地址
+          maxLength: 255
+        contact:
+          type: string
+          title: 聯絡窗口
+          maxLength: 64
+        remark:
+          type: string
+          title: 備註
+        rack_count:
+          type: integer
+          readOnly: true
+        device_count:
+          type: integer
+          readOnly: true
+      required:
+      - code
+      - device_count
+      - id
+      - name
+      - rack_count
+    IDCRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 機房
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          title: 代碼
+          maxLength: 32
+          pattern: ^[-a-zA-Z0-9_]+$
+        address:
+          type: string
+          title: 地址
+          maxLength: 255
+        contact:
+          type: string
+          title: 聯絡窗口
+          maxLength: 64
+        remark:
+          type: string
+          title: 備註
+      required:
+      - code
+      - name
+    LineCount:
+      type: object
+      properties:
+        node:
+          type: integer
+        name:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - name
+      - node
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    ManagedStateEnum:
+      enum:
+      - managed
+      - lost
+      - unmanaged
+      type: string
+      description: |-
+        * `managed` - 已納管
+        * `lost` - 失聯
+        * `unmanaged` - 未納管
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          title: 使用者名稱
+          description: 必填。長度為150個字或以下，僅限字母、數字和 @/./+/-/_。
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        name:
+          type: string
+          readOnly: true
+        email:
+          title: 電子郵件
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        is_superuser:
+          type: boolean
+          title: 超級使用者狀態
+          description: 指定這個用戶擁有所有權限，無需特別指定。
+        last_login:
+          type: string
+          format: date-time
+          nullable: true
+          title: 上次登入
+      required:
+      - id
+      - name
+      - username
+    MyPermissions:
+      type: object
+      properties:
+        is_superuser:
+          type: boolean
+        codes:
+          type: array
+          items:
+            type: string
+        scopes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Scope'
+      required:
+      - codes
+      - is_superuser
+      - scopes
+    NodeKindEnum:
+      enum:
+      - company
+      - line
+      - service
+      - env
+      type: string
+      description: |-
+        * `company` - 公司
+        * `line` - 業務線
+        * `service` - 服務
+        * `env` - 環境
+    PaginatedBusinessNodeList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessNode'
+    PaginatedCloudAccountList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CloudAccount'
+    PaginatedCloudDatabaseList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CloudDatabase'
+    PaginatedCloudInstanceList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CloudInstance'
+    PaginatedClusterList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cluster'
+    PaginatedDeviceList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    PaginatedHypervisorList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hypervisor'
+    PaginatedIDCList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/IDC'
+    PaginatedRackList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rack'
+    PaginatedResourceList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Resource'
+    PaginatedRoleBindingList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleBinding'
+    PaginatedVCenterList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VCenter'
+    PaginatedVirtualMachineList:
+      type: object
+      required:
+      - count
+      - page
+      - page_size
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VirtualMachine'
+    PatchedBusinessNodeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          title: 代碼
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/NodeKindEnum'
+          title: 層級
+        parent:
+          type: integer
+          nullable: true
+          title: 上層
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        description:
+          type: string
+          title: 說明
+        sort:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 排序
+    PatchedDeviceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 名稱
+          maxLength: 128
+        device_kind:
+          allOf:
+          - $ref: '#/components/schemas/DeviceKindEnum'
+          title: 設備類型
+        sn:
+          type: string
+          minLength: 1
+          title: 序號
+          maxLength: 64
+        asset_no:
+          type: string
+          title: 資產編號
+          maxLength: 64
+        manufacturer:
+          type: string
+          title: 廠牌
+          maxLength: 64
+        model:
+          type: string
+          title: 型號
+          maxLength: 64
+        ip:
+          type: string
+          nullable: true
+          minLength: 1
+        mgmt_ip:
+          type: string
+          nullable: true
+          minLength: 1
+          title: 管理 IP (iDRAC)
+        cpu_cores:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: CPU 核心
+        memory_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 記憶體 (GB)
+        disk_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+          title: 磁碟 (GB)
+        warranty_until:
+          type: string
+          format: date
+          nullable: true
+          title: 保固到期
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        rack:
+          type: integer
+          nullable: true
+          title: 機櫃
+        u_start:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+          title: 起始 U
+          description: 由下往上，從 1 開始
+        u_height:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 高度 (U)
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        tags:
+          title: 標籤
+        remark:
+          type: string
+          title: 備註
+    PatchedIDCRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: 機房
+          maxLength: 64
+        code:
+          type: string
+          minLength: 1
+          title: 代碼
+          maxLength: 32
+          pattern: ^[-a-zA-Z0-9_]+$
+        address:
+          type: string
+          title: 地址
+          maxLength: 255
+        contact:
+          type: string
+          title: 聯絡窗口
+          maxLength: 64
+        remark:
+          type: string
+          title: 備註
+    PatchedRackRequest:
+      type: object
+      properties:
+        idc:
+          type: integer
+          title: 機房
+        name:
+          type: string
+          minLength: 1
+          title: 機櫃
+          maxLength: 32
+        height:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 高度 (U)
+        max_power_w:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 最大功率 (W)
+        remark:
+          type: string
+          title: 備註
+    PatchedResourceRequest:
+      type: object
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        tags:
+          title: 標籤
+        remark:
+          type: string
+          title: 備註
+    Permission:
+      type: object
+      properties:
+        code:
+          type: string
+          title: 權限碼
+          maxLength: 64
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        group:
+          type: string
+          title: 分類
+          maxLength: 32
+      required:
+      - code
+      - group
+      - name
+    PowerStateEnum:
+      enum:
+      - 'on'
+      - 'off'
+      - suspended
+      type: string
+      description: |-
+        * `on` - 開機
+        * `off` - 關機
+        * `suspended` - 暫停
+    ProviderEnum:
+      enum:
+      - aws
+      - aliyun
+      type: string
+      description: |-
+        * `aws` - AWS
+        * `aliyun` - 阿里雲
+    Rack:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        idc:
+          type: integer
+          title: 機房
+        idc_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          title: 機櫃
+          maxLength: 32
+        height:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 高度 (U)
+        max_power_w:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 最大功率 (W)
+        remark:
+          type: string
+          title: 備註
+        used_u:
+          type: integer
+          readOnly: true
+        device_count:
+          type: integer
+          readOnly: true
+      required:
+      - device_count
+      - id
+      - idc
+      - idc_name
+      - name
+      - used_u
+    RackElevation:
+      type: object
+      properties:
+        rack:
+          $ref: '#/components/schemas/Rack'
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/RackUnit'
+        free_u:
+          type: integer
+      required:
+      - free_u
+      - rack
+      - units
+    RackRequest:
+      type: object
+      properties:
+        idc:
+          type: integer
+          title: 機房
+        name:
+          type: string
+          minLength: 1
+          title: 機櫃
+          maxLength: 32
+        height:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: 高度 (U)
+        max_power_w:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 最大功率 (W)
+        remark:
+          type: string
+          title: 備註
+      required:
+      - idc
+      - name
+    RackUnit:
+      type: object
+      properties:
+        u_start:
+          type: integer
+        u_height:
+          type: integer
+        masked:
+          type: boolean
+          description: true：這台設備不在你的權限範圍，只顯示佔用
+        device:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        device_kind:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        node_label:
+          type: string
+          nullable: true
+      required:
+      - device
+      - device_kind
+      - masked
+      - name
+      - node_label
+      - status
+      - u_height
+      - u_start
+    Resource:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/ResourceKindEnum'
+          readOnly: true
+          title: 類型
+        kind_label:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/ResourceSourceEnum'
+          readOnly: true
+          title: 來源
+        source_label:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+          title: 名稱
+        ip:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        managed_state:
+          allOf:
+          - $ref: '#/components/schemas/ManagedStateEnum'
+          readOnly: true
+          title: 納管狀態
+        managed_state_label:
+          type: string
+          readOnly: true
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        owner_detail:
+          allOf:
+          - $ref: '#/components/schemas/UserBrief'
+          readOnly: true
+        tags:
+          title: 標籤
+        remark:
+          type: string
+          title: 備註
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - created_at
+      - id
+      - ip
+      - kind
+      - kind_label
+      - managed_state
+      - managed_state_label
+      - name
+      - node_label
+      - owner_detail
+      - source
+      - source_label
+      - status_label
+      - updated_at
+    ResourceDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/ResourceKindEnum'
+          readOnly: true
+          title: 類型
+        kind_label:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/ResourceSourceEnum'
+          readOnly: true
+          title: 來源
+        source_label:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+          title: 名稱
+        ip:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        status_label:
+          type: string
+          readOnly: true
+        managed_state:
+          allOf:
+          - $ref: '#/components/schemas/ManagedStateEnum'
+          readOnly: true
+          title: 納管狀態
+        managed_state_label:
+          type: string
+          readOnly: true
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        owner_detail:
+          allOf:
+          - $ref: '#/components/schemas/UserBrief'
+          readOnly: true
+        tags:
+          title: 標籤
+        remark:
+          type: string
+          title: 備註
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 建立時間
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+        chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceLink'
+          readOnly: true
+        detail:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - chain
+      - created_at
+      - detail
+      - id
+      - ip
+      - kind
+      - kind_label
+      - managed_state
+      - managed_state_label
+      - name
+      - node_label
+      - owner_detail
+      - source
+      - source_label
+      - status_label
+      - updated_at
+    ResourceKindEnum:
+      enum:
+      - server
+      - network
+      - storage
+      - other
+      - vm
+      - cloud_instance
+      - cloud_database
+      type: string
+      description: |-
+        * `server` - 伺服器
+        * `network` - 網通設備
+        * `storage` - 儲存設備
+        * `other` - 其他設備
+        * `vm` - 虛擬機
+        * `cloud_instance` - 雲主機
+        * `cloud_database` - 雲資料庫
+    ResourceLink:
+      type: object
+      description: A hop in the 機房鏈 / 雲端鏈, e.g. 機房 → 機櫃 → 實體機 → ESXi → VM.
+      properties:
+        type:
+          type: string
+        id:
+          type: integer
+          nullable: true
+        name:
+          type: string
+        resource_id:
+          type: integer
+          nullable: true
+          description: 可以點進資源詳情時才有
+      required:
+      - id
+      - name
+      - resource_id
+      - type
+    ResourceSourceEnum:
+      enum:
+      - idc
+      - vcenter
+      - aws
+      - aliyun
+      type: string
+      description: |-
+        * `idc` - 機房
+        * `vcenter` - vCenter
+        * `aws` - AWS
+        * `aliyun` - 阿里雲
+    ResourceStatusEnum:
+      enum:
+      - in_use
+      - idle
+      - maintenance
+      - retired
+      type: string
+      description: |-
+        * `in_use` - 使用中
+        * `idle` - 閒置
+        * `maintenance` - 維修中
+        * `retired` - 已下線
+    Role:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          title: 代碼
+          maxLength: 32
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        description:
+          type: string
+          title: 說明
+        builtin:
+          type: boolean
+          title: 內建
+        permissions:
+          type: array
+          items:
+            type: string
+            title: 權限碼
+          readOnly: true
+      required:
+      - code
+      - id
+      - name
+      - permissions
+    RoleBinding:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          type: integer
+          nullable: true
+        user_detail:
+          allOf:
+          - $ref: '#/components/schemas/UserBrief'
+          readOnly: true
+        group:
+          type: integer
+          nullable: true
+        group_name:
+          type: string
+          readOnly: true
+        role:
+          type: integer
+        role_name:
+          type: string
+          readOnly: true
+        node:
+          type: integer
+        node_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - group_name
+      - id
+      - node
+      - node_name
+      - role
+      - role_name
+      - user_detail
+    RoleBindingRequest:
+      type: object
+      properties:
+        user:
+          type: integer
+          nullable: true
+        group:
+          type: integer
+          nullable: true
+        role:
+          type: integer
+        node:
+          type: integer
+      required:
+      - node
+      - role
+    Scope:
+      type: object
+      properties:
+        everything:
+          type: boolean
+          description: true：整間公司（含未歸屬）
+        node_ids:
+          type: array
+          items:
+            type: integer
+          description: 綁定的業務線節點，含其子樹
+      required:
+      - everything
+      - node_ids
+    TreeNode:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        kind:
+          $ref: '#/components/schemas/NodeKindEnum'
+        parent:
+          type: integer
+          nullable: true
+        accessible:
+          type: boolean
+          description: false 代表只是為了顯示路徑，沒有權限看它底下的資源
+        resource_count:
+          type: integer
+          description: 子樹內你看得到的資源數
+        children:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - accessible
+      - children
+      - code
+      - id
+      - kind
+      - name
+      - parent
+      - resource_count
+    UserBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          title: 使用者名稱
+          description: 必填。長度為150個字或以下，僅限字母、數字和 @/./+/-/_。
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+      - username
+    UserBriefRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          title: 使用者名稱
+          description: 必填。長度為150個字或以下，僅限字母、數字和 @/./+/-/_。
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+      required:
+      - username
+    VCenter:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 64
+        host:
+          type: string
+          title: 位址
+          maxLength: 255
+        version:
+          type: string
+          title: 版本
+          maxLength: 32
+        cluster_count:
+          type: integer
+          readOnly: true
+      required:
+      - cluster_count
+      - host
+      - id
+      - name
+    VirtualMachine:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: 名稱
+          maxLength: 128
+        uuid:
+          type: string
+          maxLength: 64
+        ip:
+          type: string
+          nullable: true
+        os:
+          type: string
+          title: 作業系統
+          maxLength: 64
+        cpu:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: VCPU
+        memory_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 記憶體 (GB)
+        disk_gb:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: 磁碟 (GB)
+        power_state:
+          allOf:
+          - $ref: '#/components/schemas/PowerStateEnum'
+          title: 電源
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResourceStatusEnum'
+          title: 狀態
+        hypervisor:
+          type: integer
+          nullable: true
+          title: 虛擬化主機
+        hypervisor_name:
+          type: string
+          readOnly: true
+        node:
+          type: integer
+          nullable: true
+          title: 業務線節點
+        node_label:
+          type: string
+          nullable: true
+          readOnly: true
+        owner:
+          type: integer
+          nullable: true
+          title: 負責人
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新時間
+      required:
+      - hypervisor_name
+      - id
+      - name
+      - node_label
+      - updated_at
+      - uuid
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

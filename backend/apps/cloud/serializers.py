@@ -34,8 +34,23 @@ class CloudInstanceSerializer(_CloudResource):
     class Meta:
         model = CloudInstance
         fields = [
-            "id", "provider", "name", "instance_id", "instance_type", "ip", "public_ip", "state", "zone",
-            "region", "region_code", "vpc", "node", "node_label", "owner", "tags", "updated_at",
+            "id",
+            "provider",
+            "name",
+            "instance_id",
+            "instance_type",
+            "ip",
+            "public_ip",
+            "state",
+            "zone",
+            "region",
+            "region_code",
+            "vpc",
+            "node",
+            "node_label",
+            "owner",
+            "tags",
+            "updated_at",
         ]
 
 
@@ -43,6 +58,20 @@ class CloudDatabaseSerializer(_CloudResource):
     class Meta:
         model = CloudDatabase
         fields = [
-            "id", "provider", "name", "db_id", "engine", "engine_version", "db_class", "endpoint",
-            "region", "region_code", "vpc", "node", "node_label", "owner", "tags", "updated_at",
+            "id",
+            "provider",
+            "name",
+            "db_id",
+            "engine",
+            "engine_version",
+            "db_class",
+            "endpoint",
+            "region",
+            "region_code",
+            "vpc",
+            "node",
+            "node_label",
+            "owner",
+            "tags",
+            "updated_at",
         ]
